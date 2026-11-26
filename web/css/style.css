@@ -1,0 +1,11 @@
+body {
+  background-color: rgb(139, 197, 221);
+}
+.navigation {
+  background-color: white;
+  color: black;
+  font-size: 20px;
+}
+* {
+  font-family: "Open Sans", sans-serif;
+}
