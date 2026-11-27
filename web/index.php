@@ -4,9 +4,10 @@ $page = $_GET['page'] ?? 'home';
 
 $allowedPages = [
     'home',
-    'catalog',
+    'products',
     'cart',
-    'checkout'
+    'checkout',
+    'admin'
 ];
 
 if (!in_array($page, $allowedPages)) {
@@ -46,10 +47,7 @@ if (!in_array($page, $allowedPages)) {
     <main>
         <?php include "pages/$page.php"; ?>
     </main>
-
-    <!-- FOOTER CHUNG -->
-    <?php include 'includes/footer.php'; ?>
-
+    
     <!-- JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/script.js"></script>

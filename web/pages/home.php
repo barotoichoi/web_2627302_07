@@ -1,113 +1,4 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>UniStationery - Curation & Paper</title>
-
-    <!-- Bootstrap 5 -->
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    />
-
-    <!-- Bootstrap Icons -->
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-    />
-
-    <!-- Google Font -->
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet"
-    />
-
-    <link rel="stylesheet" href="css/style.css" />
-  </head>
-
-  <body>
-    <!-- ================= HEADER ================= -->
-
-    <nav class="navbar navbar-expand-lg sticky-top">
-      <div class="container-fluid">
-        <!-- Logo -->
-        <a class="navbar-brand" href="#">
-          <div class="logo-icon">
-            <i class="bi bi-journal-text"></i>
-          </div>
-
-          <div>
-            UniStationery
-            <span class="brand-subtitle">CURATION & PAPER</span>
-          </div>
-        </a>
-
-        <!-- Mobile Toggle -->
-        <button
-          class="navbar-toggler"
-          type="button"
-          data-bs-toggle="collapse"
-          data-bs-target="#mainNavbar"
-        >
-          <span class="navbar-toggler-icon"></span>
-        </button>
-
-        <div class="collapse navbar-collapse" id="mainNavbar">
-          <!-- Menu -->
-          <ul class="navbar-nav mx-lg-3 me-auto">
-            <li class="nav-item">
-              <a class="nav-link active" href="#">Home</a>
-            </li>
-
-            <li class="nav-item">
-              <a class="nav-link" href="#products">Products</a>
-            </li>
-
-            <li class="nav-item">
-              <a class="nav-link" href="#">Cart</a>
-            </li>
-
-            <li class="nav-item">
-              <a class="nav-link" href="#">Checkout</a>
-            </li>
-
-            <li class="nav-item">
-              <a class="nav-link" href="#">Admin Portal</a>
-            </li>
-          </ul>
-
-          <!-- Right Header -->
-          <div class="d-flex align-items-center gap-3 flex-wrap">
-            <div class="search-box">
-              <i class="bi bi-search"></i>
-              <input
-                type="text"
-                placeholder="Search fountain pens, journals..."
-              />
-            </div>
-
-            <a href="#" class="account-link">
-              <i class="bi bi-person-circle"></i> Account
-            </a>
-
-            <button class="cart-button">
-              <i class="bi bi-bag"></i>
-              $<span id="cartTotal">56.50</span>
-              <small><span id="cartCount">3</span> items</small>
-            </button>
-
-            <button class="user-button">
-              <i class="bi bi-person"></i>
-            </button>
-          </div>
-        </div>
-      </div>
-    </nav>
-
-    <!-- ================= MAIN ================= -->
-
-    <main class="main-container">
+<main class="main-container">
       <!-- HERO SECTION -->
 
       <section class="hero-section">
@@ -168,9 +59,7 @@
         </div>
       </section>
 
-      <!-- ================= CATEGORY SECTION ================= -->
-
-      <section class="category-section">
+    <section class="category-section">
         <div class="d-flex justify-content-between align-items-end mb-4">
           <div>
             <div class="section-label">CURATED CATALOG</div>
@@ -398,11 +287,3 @@
         </div>
       </section>
     </main>
-
-    <!-- ================= JAVASCRIPT ================= -->
-    <script src="js/script.js"></script>
-
-    <!-- Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  </body>
-</html>
