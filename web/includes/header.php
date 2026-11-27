@@ -4,7 +4,7 @@ $currentPage = $_GET['page'] ?? 'home';
 <nav class="navbar navbar-expand-lg sticky-top">
       <div class="container-fluid">
         <!-- Logo -->
-        <a class="navbar-brand" href="#">
+        <a class="navbar-brand" href="index.php?page=home">
           <div class="logo-icon">
             <i class="bi bi-journal-text"></i>
           </div>
@@ -59,7 +59,7 @@ $currentPage = $_GET['page'] ?? 'home';
               />
             </div>
 
-            <a href="#" class="account-link">
+            <a href="#" class="account-link js-open-login-modal">
               <i class="bi bi-person-circle"></i> Account
             </a>
 
@@ -69,10 +69,12 @@ $currentPage = $_GET['page'] ?? 'home';
               <small><span id="cartCount">3</span> items</small>
             </button>
 
-            <button class="user-button">
+            <button type="button" class="user-button js-open-login-modal" title="Account">
               <i class="bi bi-person"></i>
             </button>
           </div>
         </div>
       </div>
     </nav>
+
+<?php include __DIR__ . '/login_register.php'; ?>
