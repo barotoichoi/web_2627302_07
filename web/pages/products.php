@@ -1,103 +1,18 @@
 
 <?php
-$products = [
-    [
-        "id" => 1,
-        "name" => "Premium Gel Pen Set",
-        "category" => "Gel Pens & Rollers",
-        "price" => 89000,
-        "oldPrice" => 109000,
-        "rating" => 4.9,
-        "reviews" => 128,
-        "tag" => "BEST SELLER",
-        "image" => "https://images.unsplash.com/photo-1517842645767-c639042777db?w=600"
-    ],
-    [
-        "id" => 2,
-        "name" => "Minimalist Notebook",
-        "category" => "Bullet Journals & Planners",
-        "price" => 125000,
-        "oldPrice" => 0,
-        "rating" => 4.8,
-        "reviews" => 86,
-        "tag" => "POPULAR",
-        "image" => "https://images.unsplash.com/photo-1516979187457-637abb4f9353?w=600"
-    ],
-    [
-        "id" => 3,
-        "name" => "Mechanical Pencil 0.5mm",
-        "category" => "Mechanical Pencils",
-        "price" => 65000,
-        "oldPrice" => 79000,
-        "rating" => 4.7,
-        "reviews" => 54,
-        "tag" => "",
-        "image" => "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600"
-    ],
-    [
-        "id" => 4,
-        "name" => "Creative Paper Collection",
-        "category" => "Writing & Craft Paper",
-        "price" => 99000,
-        "oldPrice" => 0,
-        "rating" => 4.9,
-        "reviews" => 72,
-        "tag" => "NEW",
-        "image" => "https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600"
-    ],
-    [
-        "id" => 5,
-        "name" => "Wooden Desk Organizer",
-        "category" => "Desk Organizers",
-        "price" => 159000,
-        "oldPrice" => 189000,
-        "rating" => 4.8,
-        "reviews" => 43,
-        "tag" => "",
-        "image" => "https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?w=600"
-    ],
-    [
-        "id" => 6,
-        "name" => "Pastel Highlighter Set",
-        "category" => "Gel Pens & Rollers",
-        "price" => 75000,
-        "oldPrice" => 0,
-        "rating" => 4.9,
-        "reviews" => 91,
-        "tag" => "TRENDING",
-        "image" => "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600"
-    ],
-    [
-        "id" => 7,
-        "name" => "Daily Planner A5",
-        "category" => "Bullet Journals & Planners",
-        "price" => 115000,
-        "oldPrice" => 135000,
-        "rating" => 4.7,
-        "reviews" => 38,
-        "tag" => "",
-        "image" => "https://images.unsplash.com/photo-1517842645767-c639042777db?w=600"
-    ],
-    [
-        "id" => 8,
-        "name" => "Professional Drawing Set",
-        "category" => "Writing & Craft Paper",
-        "price" => 199000,
-        "oldPrice" => 0,
-        "rating" => 5.0,
-        "reviews" => 27,
-        "tag" => "LIMITED",
-        "image" => "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600"
-    ]
-];
+echo "PRODUCTS PAGE IS RUNNING!";
 
-$categories = [
-    "Gel Pens & Rollers" => 32,
-    "Mechanical Pencils" => 18,
-    "Bullet Journals & Planners" => 14,
-    "Desk Organizers" => 9,
-    "Writing & Craft Paper" => 13
-];
+require_once __DIR__ . "/../../config/get_products.php";
+?>
+<?php
+require_once __DIR__ . "/../../config/get_products.php";
+
+// Lấy danh mục từ Database
+$categoryQuery = $conn->query(
+    "SELECT id, name FROM categories WHERE status = 1"
+);
+
+$categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <div class="catalog-page">
@@ -106,14 +21,6 @@ $categories = [
         <!-- TOP BAR -->
         <div class="catalog-topbar">
             <div class="catalog-heading">
-                <div class="catalog-breadcrumb">
-                    <a href="index.php?page=home">Home</a>
-                    <i class="fa-solid fa-chevron-right"></i>
-                    <span>Catalog</span>
-                    <i class="fa-solid fa-chevron-right"></i>
-                    <span class="catalog-current">Writing & Craft Paper</span>
-                </div>
-
                 <div class="catalog-title-row">
                     <h1>Curated Essentials</h1>
                     <span class="catalog-count">86 Products</span>
@@ -149,15 +56,14 @@ $categories = [
                 <div class="catalog-filter-group">
                     <h3>PRODUCT CATEGORIES</h3>
 
-                    <?php foreach ($categories as $category => $count): ?>
+                    <?php foreach ($categories as $category): ?>
                         <label class="catalog-check-row">
                             <span>
                                 <input type="checkbox"
-                                       class="catalog-category"
-                                       value="<?= htmlspecialchars($category) ?>">
-                                <?= htmlspecialchars($category) ?>
+                                    class="catalog-category"
+                                    value="<?= htmlspecialchars($category['name']) ?>">
+                                <?= htmlspecialchars($category['name']) ?>
                             </span>
-                            <small><?= $count ?></small>
                         </label>
                     <?php endforeach; ?>
                 </div>
@@ -219,70 +125,67 @@ $categories = [
                     </span>
                 </div>
 
+                
                 <div class="catalog-product-grid" id="catalogProductGrid">
+
                     <?php foreach ($products as $product): ?>
-                        <article class="catalog-product-card"
-                                 data-id="<?= $product['id'] ?>"
-                                 data-name="<?= htmlspecialchars($product['name']) ?>"
-                                 data-category="<?= htmlspecialchars($product['category']) ?>"
-                                 data-price="<?= $product['price'] ?>"
-                                 data-rating="<?= $product['rating'] ?>"
-                                 data-image="<?= htmlspecialchars($product['image']) ?>"
-                                 data-tag="<?= htmlspecialchars($product['tag']) ?>">
+
+                        <div class="catalog-product-card"
+                            data-id="<?= (int)$product['id'] ?>"
+                            data-name="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>"
+                            data-category="<?= htmlspecialchars($product['category_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                            data-price="<?= (float)($product['sale_price'] ?? $product['price']) ?>"
+                            data-rating="5"
+                            data-image="<?= htmlspecialchars($product['image'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
                             <div class="catalog-product-image">
-                                <?php if ($product['tag']): ?>
-                                    <span class="catalog-product-tag">
-                                        <?= htmlspecialchars($product['tag']) ?>
-                                    </span>
-                                <?php endif; ?>
-
-                                <button type="button"
-                                        class="catalog-quick-btn"
-                                        aria-label="Quick view">
-                                    <i class="fa-regular fa-eye"></i>
-                                </button>
-
-                                <img src="<?= htmlspecialchars($product['image']) ?>"
-                                     alt="<?= htmlspecialchars($product['name']) ?>"
-                                     loading="lazy">
+                                <img
+                                    src="<?= htmlspecialchars($product['image'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                    alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                >
                             </div>
 
                             <div class="catalog-product-info">
+
                                 <span class="catalog-product-category">
-                                    <?= htmlspecialchars($product['category']) ?>
+                                    <?= htmlspecialchars($product['category_name'] ?? 'Uncategorized') ?>
                                 </span>
 
-                                <h3><?= htmlspecialchars($product['name']) ?></h3>
+                                <h3>
+                                    <?= htmlspecialchars($product['name']) ?>
+                                </h3>
 
-                                <div class="catalog-product-rating">
-                                    <span>★</span>
-                                    <?= number_format($product['rating'], 1) ?>
-                                    <small>(<?= $product['reviews'] ?>)</small>
-                                </div>
-
-                                <div class="catalog-product-bottom">
-                                    <div class="catalog-product-price">
+                                <div class="catalog-product-price">
+                                    <?php if (!empty($product['sale_price'])): ?>
                                         <strong>
-                                            <?= number_format($product['price'], 0, ',', '.') ?>₫
+                                            <?= number_format($product['sale_price']) ?>₫
                                         </strong>
 
-                                        <?php if ($product['oldPrice'] > 0): ?>
-                                            <del>
-                                                <?= number_format($product['oldPrice'], 0, ',', '.') ?>₫
-                                            </del>
-                                        <?php endif; ?>
-                                    </div>
+                                        <del>
+                                            <?= number_format($product['price']) ?>₫
+                                        </del>
+                                    <?php else: ?>
+                                        <strong>
+                                            <?= number_format($product['price']) ?>₫
+                                        </strong>
+                                    <?php endif; ?>
+                                </div>
 
-                                    <button type="button"
-                                            class="catalog-add-btn"
-                                            aria-label="Add to cart">
-                                        <i class="fa-solid fa-plus"></i>
+                                <div class="catalog-product-actions">
+                                    <button type="button" class="catalog-add-btn">
+                                        Add to Cart
+                                    </button>
+
+                                    <button type="button" class="catalog-quick-btn">
+                                        Quick View
                                     </button>
                                 </div>
+
                             </div>
-                        </article>
+                        </div>
+
                     <?php endforeach; ?>
+
                 </div>
 
                 <div class="catalog-empty" id="catalogEmpty" hidden>

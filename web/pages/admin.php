@@ -1,7 +1,19 @@
 
 <?php
 $currentPage = 'admin';
+
+require_once __DIR__ . '/../../config/database.php';
+
+$stmt = $conn->query("
+    SELECT id, name
+    FROM categories
+    WHERE status = 1
+    ORDER BY name
+");
+
+$categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
+
 
 <div class="admin-page">
     <aside class="admin-sidebar">
@@ -142,10 +154,12 @@ $currentPage = 'admin';
 
                     <select id="productCategoryFilter">
                         <option value="">All Categories</option>
-                        <option value="Writing">Writing</option>
-                        <option value="Paper">Paper</option>
-                        <option value="Art Supplies">Art Supplies</option>
-                        <option value="Accessories">Accessories</option>
+
+                        <?php foreach ($categories as $category): ?>
+                            <option value="<?= (int)$category['id'] ?>">
+                                <?= htmlspecialchars($category['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
 
@@ -185,10 +199,12 @@ $currentPage = 'admin';
             <label>Category</label>
             <select id="productCategory" required>
                 <option value="">Select category</option>
-                <option value="Writing">Writing</option>
-                <option value="Paper">Paper</option>
-                <option value="Art Supplies">Art Supplies</option>
-                <option value="Accessories">Accessories</option>
+
+                <?php foreach ($categories as $category): ?>
+                    <option value="<?= (int)$category['id'] ?>">
+                        <?= htmlspecialchars($category['name']) ?>
+                    </option>
+                <?php endforeach; ?>
             </select>
 
             <label>Price ($)</label>
@@ -212,66 +228,19 @@ $currentPage = 'admin';
     </div>
 </div>
 
+
 <script>
 (function () {
-    const STORAGE_KEY = 'uniStationeryProducts';
-    const CART_KEY = 'uniStationeryCart';
+    let products = [];
+
     const ORDERS_KEY = 'uniStationeryOrders';
+    const API_URL = 'api/products.php';
 
-    const sampleProducts = [
-        {
-            id: 'P001',
-            name: 'Premium Gel Pen',
-            category: 'Writing',
-            price: 2.50,
-            stock: 100,
-            image: 'https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?w=500'
-        },
-        {
-            id: 'P002',
-            name: 'Classic Notebook',
-            category: 'Paper',
-            price: 5.00,
-            stock: 80,
-            image: 'https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=500'
-        },
-        {
-            id: 'P003',
-            name: 'Watercolor Set',
-            category: 'Art Supplies',
-            price: 12.00,
-            stock: 35,
-            image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=500'
-        },
-        {
-            id: 'P004',
-            name: 'Desk Organizer',
-            category: 'Accessories',
-            price: 8.50,
-            stock: 50,
-            image: 'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?w=500'
-        }
-    ];
+    const modal = document.getElementById('productModal');
+    const form = document.getElementById('productForm');
+    const productList = document.getElementById('adminProductList');
 
-    function getProducts() {
-        try {
-            const stored = localStorage.getItem(STORAGE_KEY);
-            return stored === null ? sampleProducts : JSON.parse(stored);
-        } catch {
-            return sampleProducts;
-        }
-    }
-
-    let products = getProducts();
-
-    function saveProducts() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(products));
-    }
-
-    function formatPrice(price) {
-        return '$' + Number(price).toFixed(2);
-    }
-
+    // Chuyển dữ liệu thành chuỗi an toàn khi hiển thị HTML
     function escapeHTML(value) {
         return String(value ?? '').replace(/[&<>"']/g, char => ({
             '&': '&amp;',
@@ -282,48 +251,122 @@ $currentPage = 'admin';
         })[char]);
     }
 
+    function formatPrice(price) {
+        return '$' + Number(price || 0).toFixed(2);
+    }
+
+    // Gửi yêu cầu đến API
+    async function apiRequest(method, data = null) {
+        const options = {
+            method,
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        };
+
+        if (data !== null) {
+            options.body = JSON.stringify(data);
+        }
+
+        const response = await fetch(API_URL, options);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || 'Request failed.');
+        }
+
+        return result;
+    }
+
+    // Lấy sản phẩm từ SQL
+    async function loadProducts() {
+        try {
+            const result = await apiRequest('GET');
+
+            products = result.products || [];
+
+            renderProducts();
+            renderDashboard();
+
+        } catch (error) {
+            console.error('Load products error:', error);
+
+            productList.innerHTML = `
+                <tr>
+                    <td colspan="5" class="admin-empty">
+                        Cannot load products from database.
+                    </td>
+                </tr>
+            `;
+
+            alert(error.message);
+        }
+    }
+
+    // Hiển thị danh sách sản phẩm
     function renderProducts() {
-        const keyword = document.getElementById('productSearch').value.toLowerCase();
-        const category = document.getElementById('productCategoryFilter').value;
+        const keyword = document
+            .getElementById('productSearch')
+            .value.trim()
+            .toLowerCase();
 
-        const filtered = products.filter(product =>
-            product.name.toLowerCase().includes(keyword) &&
-            (!category || product.category === category)
-        );
+        const categoryId = document.getElementById(
+            'productCategoryFilter'
+        ).value;
 
-        const tbody = document.getElementById('adminProductList');
+        const filtered = products.filter(product => {
+            const name = String(product.name || '').toLowerCase();
+
+            return name.includes(keyword) &&
+                (!categoryId ||
+                    String(product.category_id) === String(categoryId));
+        });
 
         if (!filtered.length) {
-            tbody.innerHTML = `
+            productList.innerHTML = `
                 <tr>
-                    <td colspan="5" class="admin-empty">No products found.</td>
-                </tr>`;
+                    <td colspan="5" class="admin-empty">
+                        No products found.
+                    </td>
+                </tr>
+            `;
             return;
         }
 
-        tbody.innerHTML = filtered.map(product => `
+        productList.innerHTML = filtered.map(product => `
             <tr>
                 <td>
                     <div class="admin-product-info">
-                        <img src="${escapeHTML(product.image)}"
-                             onerror="this.src='https://placehold.co/60x60?text=Image'"
-                             alt="">
+                        <img
+                            src="${escapeHTML(product.image)}"
+                            onerror="this.src='https://placehold.co/60x60?text=Image'"
+                            alt=""
+                        >
                         <strong>${escapeHTML(product.name)}</strong>
                     </div>
                 </td>
-                <td>${escapeHTML(product.category)}</td>
+
+                <td>${escapeHTML(product.category || 'Uncategorized')}</td>
+
                 <td>${formatPrice(product.price)}</td>
-                <td>${Number(product.stock ?? 0)}</td>
+
+                <td>${Number(product.stock || 0)}</td>
+
                 <td>
                     <div class="admin-actions">
-                        <button class="admin-edit-btn"
+                        <button
+                            class="admin-edit-btn"
                             data-edit="${escapeHTML(product.id)}"
-                            title="Edit">
+                            title="Edit"
+                        >
                             <i class="bi bi-pencil"></i>
                         </button>
-                        <button class="admin-delete-btn"
+
+                        <button
+                            class="admin-delete-btn"
                             data-delete="${escapeHTML(product.id)}"
-                            title="Delete">
+                            title="Delete"
+                        >
                             <i class="bi bi-trash"></i>
                         </button>
                     </div>
@@ -332,83 +375,138 @@ $currentPage = 'admin';
         `).join('');
     }
 
+    // Dashboard
     function renderDashboard() {
-        const orders = JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]');
+        let orders = [];
 
-        document.getElementById('statProducts').textContent = products.length;
-        document.getElementById('statOrders').textContent = orders.length;
+        try {
+            orders = JSON.parse(
+                localStorage.getItem(ORDERS_KEY) || '[]'
+            );
+        } catch {
+            orders = [];
+        }
+
+        document.getElementById('statProducts').textContent =
+            products.length;
+
+        document.getElementById('statOrders').textContent =
+            orders.length;
 
         const customers = new Set(
             orders.map(order => order.customer?.email).filter(Boolean)
         );
 
-        document.getElementById('statCustomers').textContent = customers.size;
+        document.getElementById('statCustomers').textContent =
+            customers.size;
 
         const revenue = orders
-            .filter(order => String(order.status).toLowerCase() === 'completed')
-            .reduce((sum, order) => sum + Number(order.total || 0), 0);
+            .filter(order =>
+                String(order.status).toLowerCase() === 'completed'
+            )
+            .reduce((sum, order) =>
+                sum + Number(order.total || 0), 0
+            );
 
-        document.getElementById('statRevenue').textContent = formatPrice(revenue);
+        document.getElementById('statRevenue').textContent =
+            formatPrice(revenue);
 
         const recentOrders = document.getElementById('recentOrders');
 
         if (!orders.length) {
             recentOrders.innerHTML = `
-                <tr><td colspan="5" class="admin-empty">No orders yet.</td></tr>`;
+                <tr>
+                    <td colspan="5" class="admin-empty">
+                        No orders yet.
+                    </td>
+                </tr>
+            `;
             return;
         }
 
-        recentOrders.innerHTML = orders.slice().reverse().slice(0, 5).map(order => `
-            <tr>
-                <td>${escapeHTML(order.id)}</td>
-                <td>${escapeHTML(order.customer?.name || 'Customer')}</td>
-                <td>${escapeHTML(order.createdAt || '-')}</td>
-                <td>${formatPrice(order.total || 0)}</td>
-                <td><span class="admin-status">${escapeHTML(order.status || 'Pending')}</span></td>
-            </tr>
-        `).join('');
+        recentOrders.innerHTML = orders
+            .slice()
+            .reverse()
+            .slice(0, 5)
+            .map(order => `
+                <tr>
+                    <td>${escapeHTML(order.id)}</td>
+                    <td>${escapeHTML(order.customer?.name || 'Customer')}</td>
+                    <td>${escapeHTML(order.createdAt || '-')}</td>
+                    <td>${formatPrice(order.total)}</td>
+                    <td>
+                        <span class="admin-status">
+                            ${escapeHTML(order.status || 'Pending')}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
     }
 
+    // Chuyển giữa Dashboard và Products
     function showSection(section) {
-        document.querySelectorAll('.admin-nav-link[data-section]').forEach(link => {
-            link.classList.toggle('active', link.dataset.section === section);
+        document.querySelectorAll(
+            '.admin-nav-link[data-section]'
+        ).forEach(link => {
+            link.classList.toggle(
+                'active',
+                link.dataset.section === section
+            );
         });
 
         document.getElementById('adminDashboard').classList.toggle(
-            'active', section === 'dashboard'
+            'active',
+            section === 'dashboard'
         );
 
         document.getElementById('adminProducts').classList.toggle(
-            'active', section === 'products'
+            'active',
+            section === 'products'
         );
 
-        if (section === 'products') renderProducts();
-        if (section === 'dashboard') renderDashboard();
+        if (section === 'products') {
+            renderProducts();
+        }
+
+        if (section === 'dashboard') {
+            renderDashboard();
+        }
     }
 
-    document.querySelectorAll('.admin-nav-link[data-section]').forEach(link => {
+    document.querySelectorAll(
+        '.admin-nav-link[data-section]'
+    ).forEach(link => {
         link.addEventListener('click', event => {
             event.preventDefault();
             showSection(link.dataset.section);
         });
     });
 
-    const modal = document.getElementById('productModal');
-    const form = document.getElementById('productForm');
-
+    // Mở form thêm hoặc sửa
     function openModal(product = null) {
         form.reset();
 
-        document.getElementById('editProductId').value = product?.id || '';
+        document.getElementById('editProductId').value =
+            product?.id || '';
+
         document.getElementById('modalTitle').textContent =
             product ? 'Edit Product' : 'Add Product';
 
         if (product) {
-            document.getElementById('productName').value = product.name;
-            document.getElementById('productCategory').value = product.category;
-            document.getElementById('productPrice').value = product.price;
-            document.getElementById('productStock').value = product.stock ?? 0;
-            document.getElementById('productImage').value = product.image || '';
+            document.getElementById('productName').value =
+                product.name || '';
+
+            document.getElementById('productCategory').value =
+                product.category_id || '';
+
+            document.getElementById('productPrice').value =
+                product.price || 0;
+
+            document.getElementById('productStock').value =
+                product.stock || 0;
+
+            document.getElementById('productImage').value =
+                product.image || '';
         }
 
         modal.classList.add('show');
@@ -418,72 +516,121 @@ $currentPage = 'admin';
         modal.classList.remove('show');
     }
 
-    document.getElementById('addProductBtn').addEventListener('click', () => openModal());
+    document.getElementById('addProductBtn').addEventListener(
+        'click',
+        () => openModal()
+    );
 
-    document.getElementById('closeProductModal').addEventListener('click', closeModal);
-    document.getElementById('cancelProduct').addEventListener('click', closeModal);
+    document.getElementById('closeProductModal').addEventListener(
+        'click',
+        closeModal
+    );
+
+    document.getElementById('cancelProduct').addEventListener(
+        'click',
+        closeModal
+    );
 
     modal.addEventListener('click', event => {
-        if (event.target === modal) closeModal();
+        if (event.target === modal) {
+            closeModal();
+        }
     });
 
-    form.addEventListener('submit', event => {
+    // Thêm hoặc cập nhật sản phẩm trong SQL
+    form.addEventListener('submit', async event => {
         event.preventDefault();
 
         const id = document.getElementById('editProductId').value;
 
         const productData = {
-            id: id || 'P' + Date.now(),
             name: document.getElementById('productName').value.trim(),
-            category: document.getElementById('productCategory').value,
-            price: Number(document.getElementById('productPrice').value),
-            stock: Number(document.getElementById('productStock').value),
+            category_id: Number(
+                document.getElementById('productCategory').value
+            ),
+            price: Number(
+                document.getElementById('productPrice').value
+            ),
+            stock: Number(
+                document.getElementById('productStock').value
+            ),
             image: document.getElementById('productImage').value.trim()
         };
 
-        if (id) {
-            products = products.map(product =>
-                String(product.id) === String(id) ? productData : product
-            );
-        } else {
-            products.push(productData);
-        }
+        try {
+            if (id) {
+                productData.id = Number(id);
 
-        saveProducts();
-        renderProducts();
-        renderDashboard();
-        closeModal();
+                await apiRequest('PUT', productData);
+
+                alert('Product updated successfully!');
+            } else {
+                await apiRequest('POST', productData);
+
+                alert('Product added successfully!');
+            }
+
+            closeModal();
+            form.reset();
+
+            await loadProducts();
+
+        } catch (error) {
+            console.error('Save product error:', error);
+            alert(error.message);
+        }
     });
 
-    document.getElementById('adminProductList').addEventListener('click', event => {
+    // Sửa và xóa sản phẩm
+    productList.addEventListener('click', async event => {
         const editButton = event.target.closest('[data-edit]');
         const deleteButton = event.target.closest('[data-delete]');
 
         if (editButton) {
-            const product = products.find(
-                item => String(item.id) === editButton.dataset.edit
+            const product = products.find(item =>
+                String(item.id) === editButton.dataset.edit
             );
-            if (product) openModal(product);
+
+            if (product) {
+                openModal(product);
+            }
         }
 
         if (deleteButton) {
             const id = deleteButton.dataset.delete;
 
-            if (confirm('Are you sure you want to delete this product?')) {
-                products = products.filter(
-                    product => String(product.id) !== id
-                );
+            if (!confirm('Are you sure you want to delete this product?')) {
+                return;
+            }
 
-                saveProducts();
-                renderProducts();
-                renderDashboard();
+            try {
+                await apiRequest('DELETE', {
+                    id: Number(id)
+                });
+
+                alert('Product deleted successfully!');
+
+                await loadProducts();
+
+            } catch (error) {
+                console.error('Delete product error:', error);
+                alert(error.message);
             }
         }
     });
 
-    document.getElementById('productSearch').addEventListener('input', renderProducts);
-    document.getElementById('productCategoryFilter').addEventListener('change', renderProducts);
+    // Tìm kiếm và lọc
+    document.getElementById('productSearch').addEventListener(
+        'input',
+        renderProducts
+    );
 
+    document.getElementById('productCategoryFilter').addEventListener(
+        'change',
+        renderProducts
+    );
+
+    // Ngày hiện tại
     document.getElementById('adminDate').textContent =
         new Date().toLocaleDateString('en-US', {
             weekday: 'long',
@@ -492,18 +639,8 @@ $currentPage = 'admin';
             day: 'numeric'
         });
 
-    window.addEventListener('storage', event => {
-        if (event.key === STORAGE_KEY) {
-            products = getProducts();
-            renderProducts();
-            renderDashboard();
-        }
-    });
+    // Khởi chạy
+    loadProducts();
 
-    // Đồng bộ dữ liệu với Products Page
-    // Products Page cần đọc cùng key: uniStationeryProducts
-    saveProducts();
-    renderDashboard();
-    renderProducts();
 })();
 </script>
