@@ -1,3 +1,13 @@
+<?php
+include __DIR__ . '/../connect.php';
+
+$sql = "SELECT p.*, c.name AS category_name
+        FROM products p
+        JOIN categories c ON p.category_id = c.id
+        WHERE p.status = 1
+        ORDER BY p.id ASC";
+$result = mysqli_query($conn, $sql);
+?>
 <main class="main-container">
       <!-- HERO SECTION -->
 
@@ -144,145 +154,43 @@
           <h2 class="section-title">Curated Stationery & Fresh Drops</h2>
 
           <div class="row g-3">
-            <!-- PRODUCT 1 -->
-
+            <?php while ($row = mysqli_fetch_assoc($result)) {
+              $display_price = !empty($row['sale_price']) ? $row['sale_price'] : $row['price'];
+            ?>
             <div class="col-6 col-md-6 col-lg-3">
               <div class="product-card">
-                <img
-                  src="https://images.unsplash.com/photo-1455390582262-044cdead277a?w=600"
-                  class="product-image"
-                  alt="Architect Rule"
-                />
-
-                <div class="product-rating">
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-half"></i>
-                  <span>(210)</span>
+                <div class="product-image-box">
+                  <img
+                    src="<?php echo htmlspecialchars($row['image'] ?? ''); ?>"
+                    class="product-image"
+                    alt="<?php echo htmlspecialchars($row['name'] ?? ''); ?>"
+                  />
+                  <a href="index.php?page=products" class="product-quick-btn">
+                    Quick View
+                  </a>
                 </div>
 
-                <h6 class="product-name">Architect 15cm Solid Brass Rule</h6>
+                <h6 class="product-name"><?php echo htmlspecialchars($row['name'] ?? ''); ?></h6>
 
                 <p class="product-description">
-                  Laser-etched metric and imperial increments
+                  <?php echo htmlspecialchars($row['description'] ?? ''); ?>
                 </p>
 
-                <div class="product-bottom">
-                  <span class="product-price">$19.00</span>
-
-                  <button class="add-button" onclick="addToCart(19)">
-                    <i class="bi bi-bag-plus"></i> Add
-                  </button>
+                <div class="product-price-row">
+                  <?php if (!empty($row['sale_price'])) { ?>
+                    <span class="product-price">$<?php echo number_format($row['sale_price'], 2); ?></span>
+                    <del class="product-old-price">$<?php echo number_format($row['price'], 2); ?></del>
+                  <?php } else { ?>
+                    <span class="product-price">$<?php echo number_format($row['price'], 2); ?></span>
+                  <?php } ?>
                 </div>
+
+                <button class="add-button" onclick="addToCart(<?php echo (float)$display_price; ?>)">
+                  <i class="bi bi-cart-plus"></i> Quick Add
+                </button>
               </div>
             </div>
-
-            <!-- PRODUCT 2 -->
-
-            <div class="col-6 col-md-6 col-lg-3">
-              <div class="product-card">
-                <img
-                  src="https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=600"
-                  class="product-image"
-                  alt="Canvas Bound Notebook"
-                />
-
-                <div class="product-rating">
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-half"></i>
-                  <span>(540)</span>
-                </div>
-
-                <h6 class="product-name">Canvas Bound Thesis Notebook (A5)</h6>
-
-                <p class="product-description">
-                  192 pages, 100gsm fountain-pen grade Tomoe River leaf
-                </p>
-
-                <div class="product-bottom">
-                  <span class="product-price">$24.50</span>
-
-                  <button class="add-button" onclick="addToCart(24.5)">
-                    <i class="bi bi-bag-plus"></i> Add
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- PRODUCT 3 -->
-
-            <div class="col-6 col-md-6 col-lg-3">
-              <div class="product-card">
-                <img
-                  src="https://images.unsplash.com/photo-1583485088034-697b5bc54ccd?w=600"
-                  class="product-image"
-                  alt="Pen Rest Dock"
-                />
-
-                <div class="product-rating">
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-half"></i>
-                  <span>(47)</span>
-                </div>
-
-                <h6 class="product-name">Monolith Pen Rest & Dock</h6>
-
-                <p class="product-description">
-                  Anodized matte aluminum with weighted non-slip base
-                </p>
-
-                <div class="product-bottom">
-                  <span class="product-price">$32.00</span>
-
-                  <button class="add-button" onclick="addToCart(32)">
-                    <i class="bi bi-bag-plus"></i> Add
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- PRODUCT 4 -->
-
-            <div class="col-6 col-md-6 col-lg-3">
-              <div class="product-card">
-                <img
-                  src="https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=600"
-                  class="product-image"
-                  alt="Archival Bottled Ink"
-                />
-
-                <div class="product-rating">
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-fill"></i>
-                  <i class="bi bi-star-half"></i>
-                  <span>(186)</span>
-                </div>
-
-                <h6 class="product-name">Archival Bottled Ink (50ml)</h6>
-
-                <p class="product-description">
-                  pH-neutral fade-resistant iron gall ink formula
-                </p>
-
-                <div class="product-bottom">
-                  <span class="product-price">$18.50</span>
-
-                  <button class="add-button" onclick="addToCart(18.5)">
-                    <i class="bi bi-bag-plus"></i> Add
-                  </button>
-                </div>
-              </div>
-            </div>
+            <?php } ?>
           </div>
         </div>
       </section>

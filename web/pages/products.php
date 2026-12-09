@@ -1,18 +1,17 @@
 
 <?php
-echo "PRODUCTS PAGE IS RUNNING!";
+include __DIR__ . '/../connect.php';
 
-require_once __DIR__ . "/../../config/get_products.php";
-?>
-<?php
-require_once __DIR__ . "/../../config/get_products.php";
+$sql_cat = "SELECT id, name FROM categories WHERE status = 1 ORDER BY id ASC";
+$res_cat = mysqli_query($conn, $sql_cat);
 
-// Lấy danh mục từ Database
-$categoryQuery = $conn->query(
-    "SELECT id, name FROM categories WHERE status = 1"
-);
-
-$categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
+$sql = "SELECT p.*, c.name AS category_name
+        FROM products p
+        JOIN categories c ON p.category_id = c.id
+        WHERE p.status = 1
+        ORDER BY p.id ASC";
+$result = mysqli_query($conn, $sql);
+$total_products = mysqli_num_rows($result);
 ?>
 
 <div class="catalog-page">
@@ -23,7 +22,7 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
             <div class="catalog-heading">
                 <div class="catalog-title-row">
                     <h1>Curated Essentials</h1>
-                    <span class="catalog-count">86 Products</span>
+                    <span class="catalog-count"><?php echo $total_products; ?> Products</span>
                 </div>
             </div>
 
@@ -56,16 +55,16 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
                 <div class="catalog-filter-group">
                     <h3>PRODUCT CATEGORIES</h3>
 
-                    <?php foreach ($categories as $category): ?>
+                    <?php while ($category = mysqli_fetch_assoc($res_cat)) { ?>
                         <label class="catalog-check-row">
                             <span>
                                 <input type="checkbox"
                                     class="catalog-category"
-                                    value="<?= htmlspecialchars($category['name']) ?>">
-                                <?= htmlspecialchars($category['name']) ?>
+                                    value="<?php echo htmlspecialchars($category['name']); ?>">
+                                <?php echo htmlspecialchars($category['name']); ?>
                             </span>
                         </label>
-                    <?php endforeach; ?>
+                    <?php } ?>
                 </div>
 
                 <div class="catalog-filter-divider"></div>
@@ -75,15 +74,15 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
 
                     <div class="catalog-price-inputs">
                         <label>
-                            <span>Min (₫)</span>
+                            <span>Min ($)</span>
                             <input type="number" id="catalogMinPrice"
-                                   min="0" placeholder="0">
+                                   min="0" step="0.01" placeholder="0">
                         </label>
 
                         <label>
-                            <span>Max (₫)</span>
+                            <span>Max ($)</span>
                             <input type="number" id="catalogMaxPrice"
-                                   min="0" placeholder="200000">
+                                   min="0" step="0.01" placeholder="50">
                         </label>
                     </div>
 
@@ -128,63 +127,61 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
                 
                 <div class="catalog-product-grid" id="catalogProductGrid">
 
-                    <?php foreach ($products as $product): ?>
+                    <?php while ($row = mysqli_fetch_assoc($result)) {
+                        $display_price = !empty($row['sale_price']) ? $row['sale_price'] : $row['price'];
+                    ?>
 
                         <div class="catalog-product-card"
-                            data-id="<?= (int)$product['id'] ?>"
-                            data-name="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>"
-                            data-category="<?= htmlspecialchars($product['category_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                            data-price="<?= (float)($product['sale_price'] ?? $product['price']) ?>"
+                            data-id="<?php echo (int)$row['id']; ?>"
+                            data-name="<?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                            data-description="<?php echo htmlspecialchars($row['description'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                            data-category="<?php echo htmlspecialchars($row['category_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                            data-price="<?php echo (float)$display_price; ?>"
                             data-rating="5"
-                            data-image="<?= htmlspecialchars($product['image'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+                            data-image="<?php echo htmlspecialchars($row['image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
 
                             <div class="catalog-product-image">
                                 <img
-                                    src="<?= htmlspecialchars($product['image'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                    alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>"
+                                    src="<?php echo htmlspecialchars($row['image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                    alt="<?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
                                 >
+                                <button type="button" class="catalog-quick-btn">
+                                    Quick View
+                                </button>
                             </div>
 
                             <div class="catalog-product-info">
-
-                                <span class="catalog-product-category">
-                                    <?= htmlspecialchars($product['category_name'] ?? 'Uncategorized') ?>
-                                </span>
-
                                 <h3>
-                                    <?= htmlspecialchars($product['name']) ?>
+                                    <?php echo htmlspecialchars($row['name'] ?? ''); ?>
                                 </h3>
 
+                                <p class="catalog-product-desc">
+                                    <?php echo htmlspecialchars($row['description'] ?? ''); ?>
+                                </p>
+
                                 <div class="catalog-product-price">
-                                    <?php if (!empty($product['sale_price'])): ?>
+                                    <?php if (!empty($row['sale_price'])) { ?>
                                         <strong>
-                                            <?= number_format($product['sale_price']) ?>₫
+                                            $<?php echo number_format($row['sale_price'], 2); ?>
                                         </strong>
 
                                         <del>
-                                            <?= number_format($product['price']) ?>₫
+                                            $<?php echo number_format($row['price'], 2); ?>
                                         </del>
-                                    <?php else: ?>
+                                    <?php } else { ?>
                                         <strong>
-                                            <?= number_format($product['price']) ?>₫
+                                            $<?php echo number_format($row['price'], 2); ?>
                                         </strong>
-                                    <?php endif; ?>
+                                    <?php } ?>
                                 </div>
 
-                                <div class="catalog-product-actions">
-                                    <button type="button" class="catalog-add-btn">
-                                        Add to Cart
-                                    </button>
-
-                                    <button type="button" class="catalog-quick-btn">
-                                        Quick View
-                                    </button>
-                                </div>
-
+                                <button type="button" class="catalog-add-btn">
+                                    <i class="bi bi-cart-plus"></i> Quick Add
+                                </button>
                             </div>
                         </div>
 
-                    <?php endforeach; ?>
+                    <?php } ?>
 
                 </div>
 
@@ -239,7 +236,7 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
 
             <strong class="catalog-modal-price" id="catalogModalPrice"></strong>
 
-            <p>
+            <p id="catalogModalDesc">
                 A carefully selected stationery essential for your
                 everyday study, work and creative needs.
             </p>
@@ -278,7 +275,7 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
     let selectedQuickProduct = null;
 
     const formatPrice = value =>
-        Number(value).toLocaleString("vi-VN") + "₫";
+        "$" + Number(value).toFixed(2);
 
     function filterProducts() {
         const keyword = searchInput.value.trim().toLowerCase();
@@ -425,6 +422,7 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
             selectedQuickProduct = {
                 id: card.dataset.id,
                 name: card.dataset.name,
+                description: card.dataset.description,
                 category: card.dataset.category,
                 price: card.dataset.price,
                 image: card.dataset.image
@@ -436,6 +434,8 @@ $categories = $categoryQuery->fetchAll(PDO::FETCH_ASSOC);
             document.getElementById("catalogModalCategory").textContent = selectedQuickProduct.category;
             document.getElementById("catalogModalPrice").textContent =
                 formatPrice(selectedQuickProduct.price);
+            document.getElementById("catalogModalDesc").textContent =
+                selectedQuickProduct.description || "A carefully selected stationery essential for your everyday study, work and creative needs.";
 
             document.getElementById("catalogModal").classList.add("show");
             document.getElementById("catalogModal").setAttribute("aria-hidden", "false");
