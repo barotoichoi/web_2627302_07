@@ -1,12 +1,30 @@
 <?php
-include __DIR__ . '/../connect.php';
+require_once __DIR__ . '/../../config/database.php';
 
-$sql = "SELECT p.*, c.name AS category_name
-        FROM products p
-        JOIN categories c ON p.category_id = c.id
-        WHERE p.status = 1
-        ORDER BY p.id ASC";
-$result = mysqli_query($conn, $sql);
+$stmt = $conn->query("
+    SELECT product_id, name, category, price, stock, image_url
+    FROM product
+    ORDER BY product_id ASC
+");
+$products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$catStmt = $conn->query("
+    SELECT category, COUNT(*) AS total
+    FROM product
+    GROUP BY category
+");
+$categoryCounts = [];
+foreach ($catStmt->fetchAll(PDO::FETCH_ASSOC) as $catRow) {
+    $categoryCounts[$catRow['category']] = (int)$catRow['total'];
+}
+
+$homeCategories = [
+    ['name' => 'Pens',            'icon' => 'bi-pen',       'color' => 'icon-blue'],
+    ['name' => 'Notebooks',       'icon' => 'bi-book',      'color' => 'icon-yellow'],
+    ['name' => 'Study Tools',     'icon' => 'bi-compass',   'color' => 'icon-purple'],
+    ['name' => 'Office Supplies', 'icon' => 'bi-briefcase', 'color' => 'icon-green'],
+    ['name' => 'Decor',           'icon' => 'bi-stars',     'color' => 'icon-pink'],
+];
 ?>
 <main class="main-container">
       <!-- HERO SECTION -->
@@ -83,65 +101,25 @@ $result = mysqli_query($conn, $sql);
         </div>
 
         <div class="row g-3">
-          <!-- Category 1 -->
+          <?php foreach ($homeCategories as $cat) {
+            $catCount = $categoryCounts[$cat['name']] ?? 0;
+          ?>
           <div class="col-6 col-md-4 col-lg">
-            <div class="category-card">
-              <div class="category-icon icon-blue">
-                <i class="bi bi-pen"></i>
+            <a
+              href="index.php?page=products&category=<?php echo urlencode($cat['name']); ?>"
+              class="text-decoration-none text-reset d-block"
+            >
+              <div class="category-card">
+                <div class="category-icon <?php echo $cat['color']; ?>">
+                  <i class="bi <?php echo $cat['icon']; ?>"></i>
+                </div>
+
+                <h6><?php echo htmlspecialchars($cat['name']); ?></h6>
+                <small><?php echo $catCount . ($catCount === 1 ? ' item' : ' items'); ?></small>
               </div>
-
-              <h6>Pens</h6>
-              <small>28 items</small>
-            </div>
+            </a>
           </div>
-
-          <!-- Category 2 -->
-          <div class="col-6 col-md-4 col-lg">
-            <div class="category-card">
-              <div class="category-icon icon-yellow">
-                <i class="bi bi-book"></i>
-              </div>
-
-              <h6>Notebooks</h6>
-              <small>42 items</small>
-            </div>
-          </div>
-
-          <!-- Category 3 -->
-          <div class="col-6 col-md-4 col-lg">
-            <div class="category-card">
-              <div class="category-icon icon-purple">
-                <i class="bi bi-compass"></i>
-              </div>
-
-              <h6>Study Tools</h6>
-              <small>19 items</small>
-            </div>
-          </div>
-
-          <!-- Category 4 -->
-          <div class="col-6 col-md-4 col-lg">
-            <div class="category-card">
-              <div class="category-icon icon-green">
-                <i class="bi bi-briefcase"></i>
-              </div>
-
-              <h6>Office Supplies</h6>
-              <small>35 items</small>
-            </div>
-          </div>
-
-          <!-- Category 5 -->
-          <div class="col-6 col-md-4 col-lg">
-            <div class="category-card">
-              <div class="category-icon icon-pink">
-                <i class="bi bi-stars"></i>
-              </div>
-
-              <h6>Decor</h6>
-              <small>16 items</small>
-            </div>
-          </div>
+          <?php } ?>
         </div>
       </section>
 
@@ -154,16 +132,17 @@ $result = mysqli_query($conn, $sql);
           <h2 class="section-title">Curated Stationery & Fresh Drops</h2>
 
           <div class="row g-3">
-            <?php while ($row = mysqli_fetch_assoc($result)) {
-              $display_price = !empty($row['sale_price']) ? $row['sale_price'] : $row['price'];
+            <?php foreach ($products as $row) {
+              $stock = (int)$row['stock'];
+              $price = (float)$row['price'];
             ?>
             <div class="col-6 col-md-6 col-lg-3">
               <div class="product-card">
                 <div class="product-image-box">
                   <img
-                    src="<?php echo htmlspecialchars($row['image'] ?? ''); ?>"
+                    src="<?php echo htmlspecialchars($row['image_url'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
                     class="product-image"
-                    alt="<?php echo htmlspecialchars($row['name'] ?? ''); ?>"
+                    alt="<?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
                   />
                   <a href="index.php?page=products" class="product-quick-btn">
                     Quick View
@@ -173,20 +152,24 @@ $result = mysqli_query($conn, $sql);
                 <h6 class="product-name"><?php echo htmlspecialchars($row['name'] ?? ''); ?></h6>
 
                 <p class="product-description">
-                  <?php echo htmlspecialchars($row['description'] ?? ''); ?>
+                  <?php echo htmlspecialchars($row['category'] ?? ''); ?>
+                  &middot;
+                  <?php echo $stock > 0 ? "In stock: {$stock}" : 'Out of stock'; ?>
                 </p>
 
                 <div class="product-price-row">
-                  <?php if (!empty($row['sale_price'])) { ?>
-                    <span class="product-price">$<?php echo number_format($row['sale_price'], 2); ?></span>
-                    <del class="product-old-price">$<?php echo number_format($row['price'], 2); ?></del>
-                  <?php } else { ?>
-                    <span class="product-price">$<?php echo number_format($row['price'], 2); ?></span>
-                  <?php } ?>
+                  <span class="product-price">$<?php echo number_format($price, 2); ?></span>
                 </div>
 
-                <button class="add-button" onclick="addToCart(<?php echo (float)$display_price; ?>)">
-                  <i class="bi bi-cart-plus"></i> Quick Add
+                <button
+                  type="button"
+                  class="add-button"
+                  data-product-id="<?php echo (int)$row['product_id']; ?>"
+                  <?php echo $stock <= 0 ? 'disabled' : ''; ?>
+                  onclick="addToCart(<?php echo $price; ?>)"
+                >
+                  <i class="bi bi-cart-plus"></i>
+                  <?php echo $stock > 0 ? 'Quick Add' : 'Out of Stock'; ?>
                 </button>
               </div>
             </div>

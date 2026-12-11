@@ -1,17 +1,24 @@
 
 <?php
-include __DIR__ . '/../connect.php';
+require_once __DIR__ . '/../../config/database.php';
 
-$sql_cat = "SELECT id, name FROM categories WHERE status = 1 ORDER BY id ASC";
-$res_cat = mysqli_query($conn, $sql_cat);
+$selectedCategory = trim($_GET['category'] ?? '');
 
-$sql = "SELECT p.*, c.name AS category_name
-        FROM products p
-        JOIN categories c ON p.category_id = c.id
-        WHERE p.status = 1
-        ORDER BY p.id ASC";
-$result = mysqli_query($conn, $sql);
-$total_products = mysqli_num_rows($result);
+$catStmt = $conn->query("
+    SELECT category, COUNT(*) AS total
+    FROM product
+    GROUP BY category
+    ORDER BY category ASC
+");
+$categories = $catStmt->fetchAll(PDO::FETCH_ASSOC);
+
+$stmt = $conn->query("
+    SELECT product_id, name, category, price, stock, image_url
+    FROM product
+    ORDER BY product_id ASC
+");
+$products = $stmt->fetchAll(PDO::FETCH_ASSOC);
+$total_products = count($products);
 ?>
 
 <div class="catalog-page">
@@ -28,8 +35,8 @@ $total_products = mysqli_num_rows($result);
 
             <div class="catalog-toolbar">
                 <span class="catalog-result-count">
-                    Displaying <strong id="catalogShowing">1–8</strong> of
-                    <strong id="catalogTotal">8</strong>
+                    Displaying <strong id="catalogShowing"><?php echo $total_products ? "1–{$total_products}" : '0'; ?></strong> of
+                    <strong id="catalogTotal"><?php echo $total_products; ?></strong>
                 </span>
 
                 <select id="catalogSort" class="catalog-sort">
@@ -55,14 +62,19 @@ $total_products = mysqli_num_rows($result);
                 <div class="catalog-filter-group">
                     <h3>PRODUCT CATEGORIES</h3>
 
-                    <?php while ($category = mysqli_fetch_assoc($res_cat)) { ?>
+                    <?php foreach ($categories as $category) {
+                        $catName = $category['category'];
+                        $isChecked = ($selectedCategory !== '' && strcasecmp($selectedCategory, $catName) === 0);
+                    ?>
                         <label class="catalog-check-row">
                             <span>
                                 <input type="checkbox"
                                     class="catalog-category"
-                                    value="<?php echo htmlspecialchars($category['name']); ?>">
-                                <?php echo htmlspecialchars($category['name']); ?>
+                                    value="<?php echo htmlspecialchars($catName, ENT_QUOTES, 'UTF-8'); ?>"
+                                    <?php echo $isChecked ? 'checked' : ''; ?>>
+                                <?php echo htmlspecialchars($catName); ?>
                             </span>
+                            <small><?php echo (int)$category['total']; ?></small>
                         </label>
                     <?php } ?>
                 </div>
@@ -127,23 +139,28 @@ $total_products = mysqli_num_rows($result);
                 
                 <div class="catalog-product-grid" id="catalogProductGrid">
 
-                    <?php while ($row = mysqli_fetch_assoc($result)) {
-                        $display_price = !empty($row['sale_price']) ? $row['sale_price'] : $row['price'];
+                    <?php foreach ($products as $row) {
+                        $productId = (int)$row['product_id'];
+                        $stock = (int)$row['stock'];
+                        $price = (float)$row['price'];
+                        $name = $row['name'] ?? '';
+                        $categoryName = $row['category'] ?? '';
+                        $imageUrl = $row['image_url'] ?? '';
                     ?>
 
                         <div class="catalog-product-card"
-                            data-id="<?php echo (int)$row['id']; ?>"
-                            data-name="<?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                            data-description="<?php echo htmlspecialchars($row['description'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                            data-category="<?php echo htmlspecialchars($row['category_name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                            data-price="<?php echo (float)$display_price; ?>"
+                            data-id="<?php echo $productId; ?>"
+                            data-name="<?php echo htmlspecialchars($name, ENT_QUOTES, 'UTF-8'); ?>"
+                            data-category="<?php echo htmlspecialchars($categoryName, ENT_QUOTES, 'UTF-8'); ?>"
+                            data-price="<?php echo $price; ?>"
+                            data-stock="<?php echo $stock; ?>"
                             data-rating="5"
-                            data-image="<?php echo htmlspecialchars($row['image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>">
+                            data-image="<?php echo htmlspecialchars($imageUrl, ENT_QUOTES, 'UTF-8'); ?>">
 
                             <div class="catalog-product-image">
                                 <img
-                                    src="<?php echo htmlspecialchars($row['image'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
-                                    alt="<?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                                    src="<?php echo htmlspecialchars($imageUrl, ENT_QUOTES, 'UTF-8'); ?>"
+                                    alt="<?php echo htmlspecialchars($name, ENT_QUOTES, 'UTF-8'); ?>"
                                 >
                                 <button type="button" class="catalog-quick-btn">
                                     Quick View
@@ -152,31 +169,28 @@ $total_products = mysqli_num_rows($result);
 
                             <div class="catalog-product-info">
                                 <h3>
-                                    <?php echo htmlspecialchars($row['name'] ?? ''); ?>
+                                    <?php echo htmlspecialchars($name); ?>
                                 </h3>
 
                                 <p class="catalog-product-desc">
-                                    <?php echo htmlspecialchars($row['description'] ?? ''); ?>
+                                    <?php echo htmlspecialchars($categoryName); ?>
+                                    &middot;
+                                    <?php echo $stock > 0 ? "In stock: {$stock}" : 'Out of stock'; ?>
                                 </p>
 
                                 <div class="catalog-product-price">
-                                    <?php if (!empty($row['sale_price'])) { ?>
-                                        <strong>
-                                            $<?php echo number_format($row['sale_price'], 2); ?>
-                                        </strong>
-
-                                        <del>
-                                            $<?php echo number_format($row['price'], 2); ?>
-                                        </del>
-                                    <?php } else { ?>
-                                        <strong>
-                                            $<?php echo number_format($row['price'], 2); ?>
-                                        </strong>
-                                    <?php } ?>
+                                    <strong>
+                                        $<?php echo number_format($price, 2); ?>
+                                    </strong>
                                 </div>
 
-                                <button type="button" class="catalog-add-btn">
-                                    <i class="bi bi-cart-plus"></i> Quick Add
+                                <button
+                                    type="button"
+                                    class="catalog-add-btn"
+                                    <?php echo $stock <= 0 ? 'disabled' : ''; ?>
+                                >
+                                    <i class="bi bi-cart-plus"></i>
+                                    <?php echo $stock > 0 ? 'Quick Add' : 'Out of Stock'; ?>
                                 </button>
                             </div>
                         </div>
@@ -409,6 +423,7 @@ $total_products = mysqli_num_rows($result);
 
     cards.forEach(card => {
         card.querySelector(".catalog-add-btn").addEventListener("click", () => {
+            if (Number(card.dataset.stock) <= 0) return;
             addToCart({
                 id: card.dataset.id,
                 name: card.dataset.name,
@@ -419,12 +434,13 @@ $total_products = mysqli_num_rows($result);
         });
 
         card.querySelector(".catalog-quick-btn").addEventListener("click", () => {
+            const stock = Number(card.dataset.stock || 0);
             selectedQuickProduct = {
                 id: card.dataset.id,
                 name: card.dataset.name,
-                description: card.dataset.description,
                 category: card.dataset.category,
                 price: card.dataset.price,
+                stock: stock,
                 image: card.dataset.image
             };
 
@@ -435,7 +451,15 @@ $total_products = mysqli_num_rows($result);
             document.getElementById("catalogModalPrice").textContent =
                 formatPrice(selectedQuickProduct.price);
             document.getElementById("catalogModalDesc").textContent =
-                selectedQuickProduct.description || "A carefully selected stationery essential for your everyday study, work and creative needs.";
+                stock > 0
+                    ? `Category: ${selectedQuickProduct.category} • In stock: ${stock} items available.`
+                    : `Category: ${selectedQuickProduct.category} • Currently out of stock.`;
+
+            const modalAddBtn = document.getElementById("catalogModalAdd");
+            modalAddBtn.disabled = stock <= 0;
+            modalAddBtn.innerHTML = stock > 0
+                ? '<i class="fa-solid fa-cart-shopping"></i> Add to Cart'
+                : 'Out of Stock';
 
             document.getElementById("catalogModal").classList.add("show");
             document.getElementById("catalogModal").setAttribute("aria-hidden", "false");
@@ -453,7 +477,9 @@ $total_products = mysqli_num_rows($result);
     document.getElementById("catalogModalBackdrop").addEventListener("click", closeModal);
 
     document.getElementById("catalogModalAdd").addEventListener("click", () => {
-        if (selectedQuickProduct) addToCart(selectedQuickProduct);
+        if (selectedQuickProduct && selectedQuickProduct.stock > 0) {
+            addToCart(selectedQuickProduct);
+        }
         closeModal();
     });
 
