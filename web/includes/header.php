@@ -44,9 +44,11 @@ $currentPage = $_GET['page'] ?? 'home';
               <a class="nav-link <?= $currentPage === 'checkout' ? 'active' : ''?>" href="index.php?page=checkout">Checkout</a>
             </li>
 
+<?php if (is_admin()): ?>
             <li class="nav-item">
               <a class="nav-link <?= $currentPage === 'admin' ? 'active' : ''?>" href="index.php?page=admin">Admin Portal</a>
             </li>
+<?php endif; ?>
           </ul>
 
           <!-- Right Header -->
@@ -59,9 +61,17 @@ $currentPage = $_GET['page'] ?? 'home';
               />
             </div>
 
+            <?php if (current_user()): ?>
+            <span class="account-link"><i class="bi bi-person-circle"></i> <?= htmlspecialchars(current_user()['account']) ?></span>
+            <form method="POST" action="index.php" class="m-0">
+              <input type="hidden" name="action" value="logout">
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Log out</button>
+            </form>
+            <?php else: ?>
             <a href="#" class="account-link js-open-login-modal">
               <i class="bi bi-person-circle"></i> Account
             </a>
+            <?php endif; ?>
 
             <button class="cart-button">
               <i class="bi bi-bag"></i>
@@ -69,9 +79,11 @@ $currentPage = $_GET['page'] ?? 'home';
               <small><span id="cartCount">3</span> items</small>
             </button>
 
+            <?php if (!current_user()): ?>
             <button type="button" class="user-button js-open-login-modal" title="Account">
               <i class="bi bi-person"></i>
             </button>
+            <?php endif; ?>
           </div>
         </div>
       </div>

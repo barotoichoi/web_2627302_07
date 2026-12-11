@@ -16,6 +16,11 @@ function respond($success, $message = '', $data = [], $status = 200) {
     exit;
 }
 
+if (session_status() === PHP_SESSION_NONE) session_start();
+if ($_SERVER['REQUEST_METHOD'] !== 'GET' && ($_SESSION['user']['role'] ?? '') !== 'admin') {
+    respond(false, 'Admin only', [], 403);
+}
+
 try {
     $method = $_SERVER['REQUEST_METHOD'];
 
