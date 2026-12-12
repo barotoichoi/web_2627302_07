@@ -1,6 +1,17 @@
 
 <?php
 $currentPage = 'admin';
+require_once __DIR__ . '/../includes/auth.php';
+require_admin();
+
+$users = $conn->query("
+    SELECT u.user_id, u.account, u.role, u.created_at,
+           COALESCE(c.full_name, a.full_name) AS full_name
+    FROM users u
+    LEFT JOIN customer c ON c.user_id = u.user_id
+    LEFT JOIN admin a ON a.user_id = u.user_id
+    ORDER BY u.user_id
+")->fetchAll(PDO::FETCH_ASSOC);
 
 require_once __DIR__ . '/../../config/database.php';
 
@@ -33,6 +44,11 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <a href="#" class="admin-nav-link" data-section="products">
                 <i class="bi bi-box-seam"></i>
                 Products
+            </a>
+
+            <a href="#" class="admin-nav-link" data-section="users">
+                <i class="bi bi-people"></i>
+                Users
             </a>
 
             <a href="index.php?page=home" class="admin-nav-link">
@@ -175,6 +191,28 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
                             </tr>
                         </thead>
                         <tbody id="adminProductList"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="adminUsers" class="admin-section">
+            <header class="admin-header"><div><h1>User Management</h1></div></header>
+            <div class="admin-content-card">
+                <div class="admin-table-wrapper">
+                    <table class="admin-table">
+                        <thead><tr><th>ID</th><th>Account</th><th>Name</th><th>Role</th><th>Created</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($users as $u): ?>
+                            <tr>
+                                <td><?= (int)$u['user_id'] ?></td>
+                                <td><?= htmlspecialchars($u['account']) ?></td>
+                                <td><?= htmlspecialchars($u['full_name'] ?? '-') ?></td>
+                                <td><?= htmlspecialchars($u['role']) ?></td>
+                                <td><?= htmlspecialchars($u['created_at']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
                     </table>
                 </div>
             </div>
@@ -398,7 +436,7 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
         );
 
         document.getElementById('statCustomers').textContent =
-            customers.size;
+            <?= count(array_filter($users, fn($u) => $u['role'] === 'customer')) ?>;
 
         const revenue = orders
             .filter(order =>
@@ -462,6 +500,11 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
         document.getElementById('adminProducts').classList.toggle(
             'active',
             section === 'products'
+        );
+
+        document.getElementById('adminUsers').classList.toggle(
+            'active',
+            section === 'users'
         );
 
         if (section === 'products') {
