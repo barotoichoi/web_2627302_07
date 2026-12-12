@@ -1,5 +1,6 @@
 
 <?php
+require_once __DIR__ . '/database/sync.php';
 require_once __DIR__ . '/includes/auth.php';
 $page = $_GET['page'] ?? 'home';
 
