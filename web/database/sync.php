@@ -15,6 +15,14 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
 
 // 1. Connect to database
 require_once __DIR__ . '/../../config/database.php';
+$conn->exec("
+    CREATE DATABASE IF NOT EXISTS `unistationary`
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_general_ci
+");
+
+// Select database
+$conn->exec("USE `unistationary`");
 
 if (!isset($conn) || !($conn instanceof PDO)) {
     throw new RuntimeException(
