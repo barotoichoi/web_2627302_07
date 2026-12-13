@@ -48,7 +48,7 @@ JOIN (
         'Sample completed order' AS order_note,
         'standard' AS delivery_method,
         'cod' AS payment_method,
-        5.49 AS subtotal,
+        138000.00 AS subtotal,
         'delivered' AS order_status,
         'paid' AS payment_status
 
@@ -59,7 +59,7 @@ JOIN (
         'Sample processing order',
         'express',
         'bank_transfer',
-        36.49,
+        912000.00,
         'processing',
         'unpaid'
 ) AS sample

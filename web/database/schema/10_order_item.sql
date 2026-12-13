@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS order_item (
     order_id INT NOT NULL,
     product_id INT DEFAULT NULL,
     product_name VARCHAR(255) NOT NULL,
-    unit_price DECIMAL(10, 2) NOT NULL,
+    unit_price DECIMAL(15, 2) NOT NULL,
     quantity INT NOT NULL,
 
     CONSTRAINT fk_order_item_order

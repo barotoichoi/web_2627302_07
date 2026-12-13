@@ -1,13 +1,19 @@
-let cartCount = 3;
-let cartTotal = 56.5;
+let cartCount = 0;
+let cartTotal = 0;
 
 function addToCart(price) {
   cartCount++;
-  cartTotal += price;
+  cartTotal += Number(price || 0);
 
-  document.getElementById("cartCount").innerText = cartCount;
+  const countEl = document.getElementById("cartCount");
+  if (countEl) {
+    countEl.innerText = cartCount;
+  }
 
-  document.getElementById("cartTotal").innerText = cartTotal.toFixed(2);
+  const totalEl = document.getElementById("cartTotal");
+  if (totalEl) {
+    totalEl.innerText = cartTotal.toFixed(2);
+  }
 
   alert("Product added to cart!");
 }

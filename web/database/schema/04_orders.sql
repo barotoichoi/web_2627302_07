@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS orders (
     customer_id INT NOT NULL,
     promotion_id INT DEFAULT NULL,
 
-    discount_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+    discount_amount DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
     order_note TEXT DEFAULT NULL,
 
     delivery_method ENUM('standard', 'express') NOT NULL,
@@ -25,9 +25,9 @@ CREATE TABLE IF NOT EXISTS orders (
     shipping_district VARCHAR(100) DEFAULT NULL,
     shipping_city VARCHAR(100) DEFAULT NULL,
 
-    subtotal DECIMAL(10, 2) NOT NULL,
-    shipping_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
-    total_amount DECIMAL(10, 2) NOT NULL,
+    subtotal DECIMAL(15, 2) NOT NULL,
+    shipping_fee DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
+    total_amount DECIMAL(15, 2) NOT NULL,
 
     order_status ENUM(
         'pending',

@@ -1,0 +1,379 @@
+<?php
+require_once __DIR__ . '/users.php';
+
+/**
+ * Đếm số đơn hàng đang xử lý / đang vận chuyển của user
+ */
+function getActiveOrderCount(PDO $conn, int $userId): int {
+    if ($userId <= 0) {
+        return 0;
+    }
+
+    $stmt = $conn->prepare("
+        SELECT COUNT(*)
+        FROM `orders` o
+        INNER JOIN customer c ON c.customer_id = o.customer_id
+        WHERE c.user_id = :user_id
+          AND o.order_status IN ('pending', 'confirmed', 'processing', 'shipped')
+    ");
+    $stmt->execute([':user_id' => $userId]);
+
+    return (int)$stmt->fetchColumn();
+}
+
+/**
+ * Lấy toàn bộ danh sách đơn hàng (kèm sản phẩm trong từng đơn) của user
+ */
+function getCustomerOrders(PDO $conn, int $userId): array {
+    $stmt = $conn->prepare("
+        SELECT
+            o.order_id,
+            o.order_number,
+            o.customer_id,
+            o.discount_amount,
+            o.order_note,
+            o.delivery_method,
+            o.payment_method,
+            o.shipping_phone,
+            o.shipping_address,
+            o.shipping_ward,
+            o.shipping_district,
+            o.shipping_city,
+            o.subtotal,
+            o.shipping_fee,
+            o.total_amount,
+            o.order_status,
+            o.payment_status,
+            o.created_at
+        FROM `orders` o
+        INNER JOIN customer c ON c.customer_id = o.customer_id
+        WHERE c.user_id = :user_id
+        ORDER BY o.created_at DESC, o.order_id DESC
+    ");
+    $stmt->execute([':user_id' => $userId]);
+    $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    if (empty($orders)) {
+        return [];
+    }
+
+    $orderIds = array_map(fn($o) => (int)$o['order_id'], $orders);
+    $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+
+    $itemStmt = $conn->prepare("
+        SELECT
+            oi.order_item_id,
+            oi.order_id,
+            oi.product_id,
+            oi.product_name,
+            oi.unit_price,
+            oi.quantity,
+            p.image_url
+        FROM order_item oi
+        LEFT JOIN product p ON p.product_id = oi.product_id
+        WHERE oi.order_id IN ($placeholders)
+        ORDER BY oi.order_item_id ASC
+    ");
+    $itemStmt->execute($orderIds);
+    $allItems = $itemStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $itemsByOrder = [];
+    foreach ($allItems as $item) {
+        $oid = (int)$item['order_id'];
+        $itemsByOrder[$oid][] = [
+            'order_item_id' => (int)$item['order_item_id'],
+            'product_id' => $item['product_id'] !== null ? (int)$item['product_id'] : null,
+            'product_name' => $item['product_name'],
+            'unit_price' => (float)$item['unit_price'],
+            'quantity' => (int)$item['quantity'],
+            'image_url' => $item['image_url'] ?? ''
+        ];
+    }
+
+    foreach ($orders as &$order) {
+        $oid = (int)$order['order_id'];
+        $order['order_id'] = $oid;
+        $order['subtotal'] = (float)$order['subtotal'];
+        $order['shipping_fee'] = (float)$order['shipping_fee'];
+        $order['discount_amount'] = (float)$order['discount_amount'];
+        $order['total_amount'] = (float)$order['total_amount'];
+        $order['items'] = $itemsByOrder[$oid] ?? [];
+    }
+    unset($order);
+
+    return $orders;
+}
+
+// Chỉ chạy JSON endpoint khi file orders.php được gọi trực tiếp qua HTTP
+$ordersScriptFile = realpath($_SERVER['SCRIPT_FILENAME'] ?? '');
+$ordersCurrentFile = realpath(__FILE__);
+
+if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($ordersScriptFile, $ordersCurrentFile) === 0) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    function respondOrders(bool $success, string $message = '', array $data = [], int $status = 200): void {
+        http_response_code($status);
+        echo json_encode([
+            'success' => $success,
+            'message' => $message,
+            ...$data
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    $sessionUserId = (int)($_SESSION['user']['user_id'] ?? $_SESSION['user']['id'] ?? 0);
+    if ($sessionUserId <= 0) {
+        respondOrders(false, 'Vui lòng đăng nhập để xem đơn hàng.', [], 401);
+    }
+
+    try {
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+        // GET: Lấy danh sách đơn hàng đang vận chuyển & lịch sử đơn hàng của customer
+        if ($method === 'GET') {
+            $allOrders = getCustomerOrders($conn, $sessionUserId);
+            $shippingStatuses = ['pending', 'confirmed', 'processing', 'shipped'];
+
+            $shippingOrders = [];
+            $historyOrders = [];
+
+            foreach ($allOrders as $ord) {
+                if (in_array($ord['order_status'], $shippingStatuses, true)) {
+                    $shippingOrders[] = $ord;
+                } else {
+                    $historyOrders[] = $ord;
+                }
+            }
+
+            respondOrders(true, 'Orders loaded.', [
+                'shipping_orders' => $shippingOrders,
+                'history_orders' => $historyOrders,
+                'active_count' => count($shippingOrders)
+            ]);
+        }
+
+        $data = json_decode(file_get_contents('php://input'), true);
+        if (!is_array($data)) {
+            respondOrders(false, 'Dữ liệu gửi lên không hợp lệ.', [], 400);
+        }
+
+        // POST: Tạo đơn hàng mới từ trang Checkout
+        if ($method === 'POST') {
+            $items = $data['items'] ?? [];
+            if (!is_array($items) || empty($items)) {
+                respondOrders(false, 'Giỏ hàng đang trống.', [], 400);
+            }
+
+            $shippingPhone = trim($data['shipping_phone'] ?? '');
+            $shippingAddress = trim($data['shipping_address'] ?? '');
+            $shippingWard = trim($data['shipping_ward'] ?? '');
+            $shippingDistrict = trim($data['shipping_district'] ?? '');
+            $shippingCity = trim($data['shipping_city'] ?? '');
+            $orderNote = trim($data['order_note'] ?? '');
+
+            if ($shippingPhone === '' || $shippingAddress === '' || $shippingDistrict === '' || $shippingCity === '') {
+                respondOrders(false, 'Vui lòng nhập đầy đủ thông tin giao hàng.', [], 400);
+            }
+
+            $deliveryRaw = trim($data['delivery_method'] ?? 'standard');
+            $deliveryMethod = $deliveryRaw === 'express' ? 'express' : 'standard';
+
+            $paymentRaw = trim($data['payment_method'] ?? 'cod');
+            $paymentMap = [
+                'cod' => 'cod',
+                'bank' => 'bank_transfer',
+                'bank_transfer' => 'bank_transfer',
+                'e_wallet' => 'e_wallet'
+            ];
+            $paymentMethod = $paymentMap[$paymentRaw] ?? 'cod';
+
+            $shippingFee = $deliveryMethod === 'express' ? 5.00 : 0.00;
+            $subtotal = 0.00;
+            $normalizedItems = [];
+
+            foreach ($items as $item) {
+                $qty = max(1, (int)($item['quantity'] ?? 1));
+                $price = max(0, (float)($item['price'] ?? 0));
+                $prodId = isset($item['id']) && (int)$item['id'] > 0 ? (int)$item['id'] : null;
+                $prodName = trim($item['name'] ?? 'Stationery Item');
+
+                $subtotal += $price * $qty;
+                $normalizedItems[] = [
+                    'product_id' => $prodId,
+                    'product_name' => $prodName,
+                    'unit_price' => $price,
+                    'quantity' => $qty
+                ];
+            }
+
+            $totalAmount = round($subtotal + $shippingFee, 2);
+            $subtotal = round($subtotal, 2);
+            $orderNumber = 'US' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+
+            $conn->beginTransaction();
+
+            try {
+                $customerId = ensureCustomerRecord($conn, $sessionUserId);
+
+                $insOrder = $conn->prepare("
+                    INSERT INTO `orders` (
+                        order_number,
+                        customer_id,
+                        discount_amount,
+                        order_note,
+                        delivery_method,
+                        payment_method,
+                        shipping_phone,
+                        shipping_address,
+                        shipping_ward,
+                        shipping_district,
+                        shipping_city,
+                        subtotal,
+                        shipping_fee,
+                        total_amount,
+                        order_status,
+                        payment_status
+                    ) VALUES (
+                        :order_number,
+                        :customer_id,
+                        0.00,
+                        :order_note,
+                        :delivery_method,
+                        :payment_method,
+                        :shipping_phone,
+                        :shipping_address,
+                        :shipping_ward,
+                        :shipping_district,
+                        :shipping_city,
+                        :subtotal,
+                        :shipping_fee,
+                        :total_amount,
+                        'shipped',
+                        'unpaid'
+                    )
+                ");
+                $insOrder->execute([
+                    ':order_number' => $orderNumber,
+                    ':customer_id' => $customerId,
+                    ':order_note' => $orderNote !== '' ? $orderNote : null,
+                    ':delivery_method' => $deliveryMethod,
+                    ':payment_method' => $paymentMethod,
+                    ':shipping_phone' => $shippingPhone,
+                    ':shipping_address' => $shippingAddress,
+                    ':shipping_ward' => $shippingWard !== '' ? $shippingWard : null,
+                    ':shipping_district' => $shippingDistrict,
+                    ':shipping_city' => $shippingCity,
+                    ':subtotal' => $subtotal,
+                    ':shipping_fee' => $shippingFee,
+                    ':total_amount' => $totalAmount
+                ]);
+
+                $newOrderId = (int)$conn->lastInsertId();
+
+                $insItem = $conn->prepare("
+                    INSERT INTO order_item
+                        (order_id, product_id, product_name, unit_price, quantity)
+                    VALUES
+                        (:order_id, :product_id, :product_name, :unit_price, :quantity)
+                ");
+
+                $updStock = $conn->prepare("
+                    UPDATE product
+                    SET stock = GREATEST(0, stock - :qty)
+                    WHERE product_id = :product_id
+                ");
+
+                foreach ($normalizedItems as $ni) {
+                    $insItem->execute([
+                        ':order_id' => $newOrderId,
+                        ':product_id' => $ni['product_id'],
+                        ':product_name' => $ni['product_name'],
+                        ':unit_price' => $ni['unit_price'],
+                        ':quantity' => $ni['quantity']
+                    ]);
+
+                    if ($ni['product_id'] !== null) {
+                        $updStock->execute([
+                            ':qty' => $ni['quantity'],
+                            ':product_id' => $ni['product_id']
+                        ]);
+                    }
+                }
+
+                $conn->commit();
+
+                respondOrders(true, 'Đặt hàng thành công!', [
+                    'order_id' => $newOrderId,
+                    'order_number' => $orderNumber,
+                    'active_count' => getActiveOrderCount($conn, $sessionUserId)
+                ], 201);
+            } catch (PDOException $e) {
+                if ($conn->inTransaction()) {
+                    $conn->rollBack();
+                }
+                throw $e;
+            }
+        }
+
+        // PUT: Khách hàng xác nhận đã nhận hàng hoặc hủy đơn đang chờ
+        if ($method === 'PUT') {
+            $orderId = (int)($data['order_id'] ?? 0);
+            $newAction = trim($data['order_action'] ?? '');
+
+            if ($orderId <= 0 || !in_array($newAction, ['confirm_delivered', 'cancel_order'], true)) {
+                respondOrders(false, 'Yêu cầu không hợp lệ.', [], 400);
+            }
+
+            $customerId = ensureCustomerRecord($conn, $sessionUserId);
+
+            $chkStmt = $conn->prepare("
+                SELECT order_id, order_status
+                FROM `orders`
+                WHERE order_id = :order_id AND customer_id = :cid
+                LIMIT 1
+            ");
+            $chkStmt->execute([':order_id' => $orderId, ':cid' => $customerId]);
+            $orderRow = $chkStmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$orderRow) {
+                respondOrders(false, 'Không tìm thấy đơn hàng.', [], 404);
+            }
+
+            if ($newAction === 'confirm_delivered') {
+                if (!in_array($orderRow['order_status'], ['processing', 'shipped', 'confirmed'], true)) {
+                    respondOrders(false, 'Đơn hàng này chưa ở trạng thái vận chuyển.', [], 400);
+                }
+                $upd = $conn->prepare("
+                    UPDATE `orders`
+                    SET order_status = 'delivered', payment_status = 'paid'
+                    WHERE order_id = :order_id AND customer_id = :cid
+                ");
+                $upd->execute([':order_id' => $orderId, ':cid' => $customerId]);
+                $msg = 'Đã xác nhận nhận hàng thành công! Đơn hàng đã chuyển sang Lịch sử đơn hàng.';
+            } else {
+                if (!in_array($orderRow['order_status'], ['pending', 'confirmed', 'processing'], true)) {
+                    respondOrders(false, 'Chỉ có thể hủy đơn khi chưa giao xong.', [], 400);
+                }
+                $upd = $conn->prepare("
+                    UPDATE `orders`
+                    SET order_status = 'cancelled'
+                    WHERE order_id = :order_id AND customer_id = :cid
+                ");
+                $upd->execute([':order_id' => $orderId, ':cid' => $customerId]);
+                $msg = 'Đã hủy đơn hàng.';
+            }
+
+            respondOrders(true, $msg, [
+                'active_count' => getActiveOrderCount($conn, $sessionUserId)
+            ]);
+        }
+
+        respondOrders(false, 'Method not allowed.', [], 405);
+    } catch (PDOException $e) {
+        respondOrders(false, 'Database error: ' . $e->getMessage(), [], 500);
+    }
+}

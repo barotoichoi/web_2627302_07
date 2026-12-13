@@ -1,8 +1,7 @@
-
 <?php
 
 /**
- * UniStationery - Database Synchronizer
+ * uniStationery - Database Synchronizer
  *
  * Automatically executes new SQL statements
  * from schema/ and data/ directories.

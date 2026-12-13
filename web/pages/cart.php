@@ -9,9 +9,9 @@ $cartPage = true;
         <!-- Breadcrumb -->
         <div class="cart-breadcrumb">
             <a href="index.php?page=products">CATALOG</a>
-            <span>›</span>
+            <span>></span>
             <strong>SHOPPING BAG</strong>
-            <span>›</span>
+            <span>></span>
             <span>FULFILLMENT</span>
         </div>
 
@@ -48,7 +48,7 @@ $cartPage = true;
 
                 <div class="cart-summary-row">
                     <span>Subtotal</span>
-                    <strong id="cartSubtotal">$0.00</strong>
+                    <strong id="cartSubtotal">0.00</strong>
                 </div>
 
                 <div class="cart-summary-row">
@@ -60,7 +60,7 @@ $cartPage = true;
 
                 <div class="cart-total-row">
                     <span>Estimated Total</span>
-                    <strong id="cartTotal">$0.00</strong>
+                    <strong id="cartTotal">0.00</strong>
                 </div>
 
                 <p class="cart-tax-note">
@@ -74,7 +74,6 @@ $cartPage = true;
                 </a>
 
                 <div class="cart-payment-note">
-                    <span>🔒</span>
                     Secure checkout
                 </div>
             </aside>
@@ -107,7 +106,7 @@ $cartPage = true;
     }
 
     function formatPrice(price) {
-        return "$" + Number(price || 0).toFixed(2);
+        return Number(price || 0).toFixed(2);
     }
 
     function escapeHTML(value) {

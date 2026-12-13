@@ -1,10 +1,19 @@
-
 <?php
+// Loại bỏ khoảng trắng thừa trước thẻ <?php từ file cấu hình
+ob_start();
+require_once __DIR__ . '/../../config/database.php';
+if (trim((string)ob_get_contents()) === '') {
+    ob_end_clean();
+} else {
+    ob_end_flush();
+}
+
+// Chọn database unistationary
+$conn->exec("USE `$dbname`");
+
 header('Content-Type: application/json; charset=utf-8');
 
-require_once __DIR__ . '/../../config/database.php';
-
-function respond($success, $message = '', $data = [], $status = 200) {
+function respond(bool $success, string $message = '', array $data = [], int $status = 200): void {
     http_response_code($status);
 
     echo json_encode([
@@ -16,31 +25,33 @@ function respond($success, $message = '', $data = [], $status = 200) {
     exit;
 }
 
-if (session_status() === PHP_SESSION_NONE) session_start();
-if ($_SERVER['REQUEST_METHOD'] !== 'GET' && ($_SESSION['user']['role'] ?? '') !== 'admin') {
-    respond(false, 'Admin only', [], 403);
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$currentRole = $_SESSION['user']['account_type'] ?? $_SESSION['user']['role'] ?? '';
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' && $currentRole !== 'admin') {
+    respond(false, 'Admin only.', [], 403);
 }
 
 try {
-    $method = $_SERVER['REQUEST_METHOD'];
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-    // GET: Lấy toàn bộ sản phẩm
+    // GET: Lấy toàn bộ sản phẩm từ bảng product
     if ($method === 'GET') {
         $sql = "
             SELECT
-                p.id,
-                p.category_id,
-                p.name,
-                p.description,
-                p.price,
-                p.sale_price,
-                p.stock,
-                p.image,
-                p.status,
-                c.name AS category
-            FROM products p
-            LEFT JOIN categories c ON p.category_id = c.id
-            ORDER BY p.id DESC
+                product_id AS id,
+                product_id,
+                name,
+                category,
+                category AS category_id,
+                price,
+                stock,
+                image_url AS image,
+                image_url
+            FROM product
+            ORDER BY product_id DESC
         ";
 
         $stmt = $conn->query($sql);
@@ -50,7 +61,7 @@ try {
         ]);
     }
 
-    // Đọc dữ liệu JSON cho POST, PUT
+    // Đọc dữ liệu JSON cho POST, PUT, DELETE
     $data = json_decode(file_get_contents('php://input'), true);
 
     if (!is_array($data)) {
@@ -60,84 +71,65 @@ try {
     // POST: Thêm sản phẩm
     if ($method === 'POST') {
         $name = trim($data['name'] ?? '');
-        $categoryId = (int)($data['category_id'] ?? 0);
+        $category = trim((string)($data['category'] ?? $data['category_id'] ?? ''));
         $price = (float)($data['price'] ?? -1);
         $stock = (int)($data['stock'] ?? -1);
-        $image = trim($data['image'] ?? '');
+        $image = trim((string)($data['image'] ?? $data['image_url'] ?? ''));
 
-        if ($name === '' || $categoryId <= 0 || $price < 0 || $stock < 0) {
+        if ($name === '' || $category === '' || $price < 0 || $stock < 0) {
             respond(false, 'Please enter valid product information.', [], 400);
         }
 
-        $check = $conn->prepare("
-            SELECT id FROM categories
-            WHERE id = :id AND status = 1
-        ");
-        $check->execute([':id' => $categoryId]);
-
-        if (!$check->fetch()) {
-            respond(false, 'Selected category does not exist.', [], 400);
-        }
-
         $stmt = $conn->prepare("
-            INSERT INTO products
-                (category_id, name, price, stock, image, status)
+            INSERT INTO product
+                (name, category, price, stock, image_url)
             VALUES
-                (:category_id, :name, :price, :stock, :image, 1)
+                (:name, :category, :price, :stock, :image_url)
         ");
 
         $stmt->execute([
-            ':category_id' => $categoryId,
             ':name' => $name,
+            ':category' => $category,
             ':price' => $price,
             ':stock' => $stock,
-            ':image' => $image
+            ':image_url' => $image !== '' ? $image : null
         ]);
 
-        respond(true, 'Product added successfully.');
+        respond(true, 'Product added successfully.', [
+            'product_id' => (int)$conn->lastInsertId()
+        ], 201);
     }
 
     // PUT: Cập nhật sản phẩm
     if ($method === 'PUT') {
-        $id = (int)($data['id'] ?? 0);
+        $id = (int)($data['product_id'] ?? $data['id'] ?? 0);
         $name = trim($data['name'] ?? '');
-        $categoryId = (int)($data['category_id'] ?? 0);
+        $category = trim((string)($data['category'] ?? $data['category_id'] ?? ''));
         $price = (float)($data['price'] ?? -1);
         $stock = (int)($data['stock'] ?? -1);
-        $image = trim($data['image'] ?? '');
+        $image = trim((string)($data['image'] ?? $data['image_url'] ?? ''));
 
-        if ($id <= 0 || $name === '' || $categoryId <= 0 ||
-            $price < 0 || $stock < 0) {
+        if ($id <= 0 || $name === '' || $category === '' || $price < 0 || $stock < 0) {
             respond(false, 'Please enter valid product information.', [], 400);
         }
 
-        $check = $conn->prepare("
-            SELECT id FROM categories
-            WHERE id = :id AND status = 1
-        ");
-        $check->execute([':id' => $categoryId]);
-
-        if (!$check->fetch()) {
-            respond(false, 'Selected category does not exist.', [], 400);
-        }
-
         $stmt = $conn->prepare("
-            UPDATE products
+            UPDATE product
             SET
-                category_id = :category_id,
                 name = :name,
+                category = :category,
                 price = :price,
                 stock = :stock,
-                image = :image
-            WHERE id = :id
+                image_url = :image_url
+            WHERE product_id = :id
         ");
 
         $stmt->execute([
-            ':category_id' => $categoryId,
             ':name' => $name,
+            ':category' => $category,
             ':price' => $price,
             ':stock' => $stock,
-            ':image' => $image,
+            ':image_url' => $image !== '' ? $image : null,
             ':id' => $id
         ]);
 
@@ -146,14 +138,14 @@ try {
 
     // DELETE: Xóa sản phẩm
     if ($method === 'DELETE') {
-        $id = (int)($data['id'] ?? 0);
+        $id = (int)($data['product_id'] ?? $data['id'] ?? 0);
 
         if ($id <= 0) {
             respond(false, 'Invalid product ID.', [], 400);
         }
 
         $stmt = $conn->prepare("
-            DELETE FROM products WHERE id = :id
+            DELETE FROM product WHERE product_id = :id
         ");
 
         $stmt->execute([':id' => $id]);

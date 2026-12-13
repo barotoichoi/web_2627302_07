@@ -308,10 +308,10 @@
                 <input type="hidden" name="action" value="login">
 
                 <div class="uni-form-group">
-                    <label for="uniLoginAccount">Email or Phone Number</label>
+                    <label for="uniLoginAccount">Account, Email or Phone</label>
                     <div class="uni-input-wrapper">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
-                        <input type="text" id="uniLoginAccount" name="account" placeholder="Enter your email or phone number" required>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        <input type="text" id="uniLoginAccount" name="account" value="<?= htmlspecialchars($_POST['account'] ?? '') ?>" placeholder="Enter account, email or phone" required>
                     </div>
                 </div>
 
@@ -347,10 +347,18 @@
                 <input type="hidden" name="action" value="register">
 
                 <div class="uni-form-group">
-                    <label for="uniRegAccount">Email or Phone Number</label>
+                    <label for="uniRegName">Full Name</label>
+                    <div class="uni-input-wrapper">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                        <input type="text" id="uniRegName" name="reg_name" value="<?= htmlspecialchars($_POST['reg_name'] ?? '') ?>" placeholder="Enter your full name" required>
+                    </div>
+                </div>
+
+                <div class="uni-form-group">
+                    <label for="uniRegAccount">Account, Email or Phone</label>
                     <div class="uni-input-wrapper">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
-                        <input type="text" id="uniRegAccount" name="reg_account" placeholder="Enter your email or phone number" required>
+                        <input type="text" id="uniRegAccount" name="reg_account" value="<?= htmlspecialchars($_POST['reg_account'] ?? '') ?>" placeholder="Enter account, email or phone" required>
                     </div>
                 </div>
 
