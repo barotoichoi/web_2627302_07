@@ -5,6 +5,7 @@ $stmt = $conn->query("
     SELECT product_id, name, category, price, stock, image_url
     FROM product
     ORDER BY product_id ASC
+    LIMIT 8
 ");
 $products = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -94,7 +95,7 @@ $homeCategories = [
             <h2 class="section-title mb-0">Shop By Category</h2>
           </div>
 
-          <a href="#products" class="view-all">
+          <a href="index.php?page=products" class="view-all">
             View All Products
             <i class="bi bi-chevron-right"></i>
           </a>
@@ -127,9 +128,17 @@ $homeCategories = [
 
       <section class="product-section" id="products">
         <div class="container-fluid">
-          <div class="section-label">STUDIO SELECTION</div>
+          <div class="d-flex justify-content-between align-items-end mb-3 flex-wrap gap-2">
+            <div>
+              <div class="section-label">STUDIO SELECTION</div>
+              <h2 class="section-title mb-0">Curated Stationery & Fresh Drops</h2>
+            </div>
 
-          <h2 class="section-title">Curated Stationery & Fresh Drops</h2>
+            <a href="index.php?page=products" class="view-all">
+              Explore All Products
+              <i class="bi bi-chevron-right"></i>
+            </a>
+          </div>
 
           <div class="row g-3">
             <?php foreach ($products as $row) {

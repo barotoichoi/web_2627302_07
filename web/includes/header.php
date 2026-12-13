@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../api/orders.php';
 $currentPage = $_GET['page'] ?? 'home';
 ?>
 <nav class="navbar navbar-expand-lg sticky-top">
@@ -62,7 +63,15 @@ $currentPage = $_GET['page'] ?? 'home';
             </div>
 
             <?php if (current_user()): ?>
-            <span class="account-link"><i class="bi bi-person-circle"></i> <?= htmlspecialchars(current_user()['account']) ?></span>
+              <?php if (!is_admin()): ?>
+              <a href="#" class="account-link account-profile-trigger js-open-profile-modal" title="Chỉnh sửa thông tin cá nhân">
+                <i class="bi bi-person-circle"></i>
+                <span id="headerUserDisplayName"><?= htmlspecialchars(current_user()['name'] ?? current_user()['account']) ?></span>
+                <i class="bi bi-pencil-square" style="font-size: 11px;"></i>
+              </a>
+              <?php else: ?>
+              <span class="account-link"><i class="bi bi-person-circle"></i> <?= htmlspecialchars(current_user()['name'] ?? current_user()['account']) ?></span>
+              <?php endif; ?>
             <form method="POST" action="index.php" class="m-0">
               <input type="hidden" name="action" value="logout">
               <button type="submit" class="btn btn-sm btn-outline-secondary">Log out</button>
@@ -73,15 +82,18 @@ $currentPage = $_GET['page'] ?? 'home';
             </a>
             <?php endif; ?>
 
-            <button class="cart-button">
-              <i class="bi bi-bag"></i>
-              $<span id="cartTotal">56.50</span>
-              <small><span id="cartCount">3</span> items</small>
-            </button>
-
-            <?php if (!current_user()): ?>
-            <button type="button" class="user-button js-open-login-modal" title="Account">
-              <i class="bi bi-person"></i>
+            <?php if (current_user() && !is_admin()):
+              $headerActiveOrders = getActiveOrderCount(
+                  $conn,
+                  (int)(current_user()['user_id'] ?? current_user()['id'] ?? 0)
+              );
+            ?>
+            <button type="button" class="cart-button orders-header-btn js-open-orders-modal" title="Xem đơn hàng đang vận chuyển & lịch sử đơn hàng">
+              <i class="bi bi-truck"></i>
+              <span class="orders-header-btn-text">
+                <span>Đơn hàng</span>
+                <small><span id="headerActiveOrderCount"><?= (int)$headerActiveOrders ?></span> đang giao &middot; Lịch sử</small>
+              </span>
             </button>
             <?php endif; ?>
           </div>
@@ -90,3 +102,5 @@ $currentPage = $_GET['page'] ?? 'home';
     </nav>
 
 <?php include __DIR__ . '/login_register.php'; ?>
+<?php include __DIR__ . '/profile_modal.php'; ?>
+<?php include __DIR__ . '/orders_modal.php'; ?>

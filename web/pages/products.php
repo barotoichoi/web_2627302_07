@@ -86,13 +86,13 @@ $total_products = count($products);
 
                     <div class="catalog-price-inputs">
                         <label>
-                            <span>Min ($)</span>
+                            <span>Min (VNĐ)</span>
                             <input type="number" id="catalogMinPrice"
                                    min="0" step="0.01" placeholder="0">
                         </label>
 
                         <label>
-                            <span>Max ($)</span>
+                            <span>Max (VNĐ)</span>
                             <input type="number" id="catalogMaxPrice"
                                    min="0" step="0.01" placeholder="50">
                         </label>
@@ -102,24 +102,6 @@ $total_products = count($products);
                             class="catalog-apply-btn">
                         Apply Price
                     </button>
-                </div>
-
-                <div class="catalog-filter-divider"></div>
-
-                <div class="catalog-filter-group">
-                    <h3>CUSTOMER RATING</h3>
-
-                    <label class="catalog-rating-option">
-                        <input type="radio" name="catalogRating" value="4">
-                        <span class="catalog-stars">★★★★★</span>
-                        <span>& Up</span>
-                    </label>
-
-                    <label class="catalog-rating-option">
-                        <input type="radio" name="catalogRating" value="3">
-                        <span class="catalog-stars">★★★★☆</span>
-                        <span>& Up</span>
-                    </label>
                 </div>
             </aside>
 
@@ -180,7 +162,7 @@ $total_products = count($products);
 
                                 <div class="catalog-product-price">
                                     <strong>
-                                        $<?php echo number_format($price, 2); ?>
+                                        <?php echo number_format($price, 0); ?> VNĐ
                                     </strong>
                                 </div>
 
@@ -208,19 +190,7 @@ $total_products = count($products);
                     </button>
                 </div>
 
-                <div class="catalog-pagination">
-                    <button type="button" disabled>
-                        <i class="fa-solid fa-chevron-left"></i>
-                    </button>
-                    <button type="button" class="active">1</button>
-                    <button type="button">2</button>
-                    <button type="button">3</button>
-                    <span>...</span>
-                    <button type="button">11</button>
-                    <button type="button">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                </div>
+                <div class="catalog-pagination" id="catalogPagination"></div>
             </section>
         </div>
     </div>
@@ -283,13 +253,72 @@ $total_products = count($products);
 
     const grid = document.getElementById("catalogProductGrid");
     const empty = document.getElementById("catalogEmpty");
+    const pagination = document.getElementById("catalogPagination");
 
+    const ITEMS_PER_PAGE = 12;
+    let currentPage = 1;
     let minPrice = 0;
     let maxPrice = Infinity;
     let selectedQuickProduct = null;
 
     const formatPrice = value =>
         "$" + Number(value).toFixed(2);
+
+    function buildPageList(current, total) {
+        if (total <= 7) {
+            return Array.from({ length: total }, (_, i) => i + 1);
+        }
+
+        const pages = [1];
+        if (current > 3) pages.push("...");
+
+        const start = Math.max(2, current - 1);
+        const end = Math.min(total - 1, current + 1);
+        for (let p = start; p <= end; p++) {
+            pages.push(p);
+        }
+
+        if (current < total - 2) pages.push("...");
+        pages.push(total);
+        return pages;
+    }
+
+    function renderPagination(totalPages, totalCount) {
+        if (totalCount === 0 || totalPages <= 1) {
+            pagination.innerHTML = "";
+            pagination.hidden = true;
+            return;
+        }
+
+        pagination.hidden = false;
+        const pageItems = buildPageList(currentPage, totalPages);
+
+        let html = `
+            <button type="button" data-page="${currentPage - 1}" ${currentPage <= 1 ? "disabled" : ""} aria-label="Previous page">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+        `;
+
+        pageItems.forEach(item => {
+            if (item === "...") {
+                html += `<span>...</span>`;
+            } else {
+                html += `
+                    <button type="button" data-page="${item}" class="${item === currentPage ? "active" : ""}">
+                        ${item}
+                    </button>
+                `;
+            }
+        });
+
+        html += `
+            <button type="button" data-page="${currentPage + 1}" ${currentPage >= totalPages ? "disabled" : ""} aria-label="Next page">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+        `;
+
+        pagination.innerHTML = html;
+    }
 
     function filterProducts() {
         const keyword = searchInput.value.trim().toLowerCase();
@@ -300,7 +329,7 @@ $total_products = count($products);
         const selectedRating = ratingInputs.find(input => input.checked);
         const minRating = selectedRating ? Number(selectedRating.value) : 0;
 
-        const visibleCards = [];
+        const matchedCards = [];
 
         cards.forEach(card => {
             const name = card.dataset.name.toLowerCase();
@@ -314,17 +343,17 @@ $total_products = count($products);
             const matchPrice = price >= minPrice && price <= maxPrice;
             const matchRating = rating >= minRating;
 
-            const visible = matchKeyword && matchCategory &&
+            const matched = matchKeyword && matchCategory &&
                 matchPrice && matchRating;
 
-            card.hidden = !visible;
+            card.hidden = true;
 
-            if (visible) visibleCards.push(card);
+            if (matched) matchedCards.push(card);
         });
 
         const sortValue = sortSelect.value;
 
-        visibleCards.sort((a, b) => {
+        matchedCards.sort((a, b) => {
             const priceA = Number(a.dataset.price);
             const priceB = Number(b.dataset.price);
             const ratingA = Number(a.dataset.rating);
@@ -340,24 +369,57 @@ $total_products = count($products);
             return Number(a.dataset.id) - Number(b.dataset.id);
         });
 
-        visibleCards.forEach(card => grid.appendChild(card));
+        matchedCards.forEach(card => grid.appendChild(card));
 
-        const count = visibleCards.length;
+        const count = matchedCards.length;
+        const totalPages = Math.max(1, Math.ceil(count / ITEMS_PER_PAGE));
+        currentPage = Math.min(Math.max(1, currentPage), totalPages);
+
+        const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+        const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, count);
+
+        matchedCards.slice(startIndex, endIndex).forEach(card => {
+            card.hidden = false;
+        });
+
         document.getElementById("catalogShowing").textContent =
-            count ? `1–${count}` : "0";
+            count ? `${startIndex + 1}–${endIndex}` : "0";
         document.getElementById("catalogTotal").textContent = count;
 
         empty.hidden = count !== 0;
         grid.hidden = count === 0;
+
+        renderPagination(totalPages, count);
     }
 
-    searchInput.addEventListener("input", filterProducts);
-    sortSelect.addEventListener("change", filterProducts);
+    function applyFilterFromFirstPage() {
+        currentPage = 1;
+        filterProducts();
+    }
+
+    pagination.addEventListener("click", event => {
+        const button = event.target.closest("button[data-page]");
+        if (!button || button.disabled) return;
+
+        const nextPage = Number(button.dataset.page);
+        if (!Number.isFinite(nextPage) || nextPage === currentPage) return;
+
+        currentPage = nextPage;
+        filterProducts();
+
+        const topbar = document.querySelector(".catalog-topbar");
+        if (topbar) {
+            topbar.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    });
+
+    searchInput.addEventListener("input", applyFilterFromFirstPage);
+    sortSelect.addEventListener("change", applyFilterFromFirstPage);
     categoryInputs.forEach(input =>
-        input.addEventListener("change", filterProducts)
+        input.addEventListener("change", applyFilterFromFirstPage)
     );
     ratingInputs.forEach(input =>
-        input.addEventListener("change", filterProducts)
+        input.addEventListener("change", applyFilterFromFirstPage)
     );
 
     document.getElementById("catalogApplyPrice").addEventListener("click", () => {
@@ -369,7 +431,7 @@ $total_products = count($products);
             return;
         }
 
-        filterProducts();
+        applyFilterFromFirstPage();
     });
 
     function resetFilters() {
@@ -383,7 +445,7 @@ $total_products = count($products);
         ratingInputs.forEach(input => input.checked = false);
         sortSelect.value = "featured";
 
-        filterProducts();
+        applyFilterFromFirstPage();
     }
 
     document.getElementById("catalogReset").addEventListener("click", resetFilters);
@@ -448,8 +510,7 @@ $total_products = count($products);
             document.getElementById("catalogModalImage").alt = selectedQuickProduct.name;
             document.getElementById("catalogModalName").textContent = selectedQuickProduct.name;
             document.getElementById("catalogModalCategory").textContent = selectedQuickProduct.category;
-            document.getElementById("catalogModalPrice").textContent =
-                formatPrice(selectedQuickProduct.price);
+            document.getElementById("catalogModalPrice").textContent = `${selectedQuickProduct.price} VNĐ`;
             document.getElementById("catalogModalDesc").textContent =
                 stock > 0
                     ? `Category: ${selectedQuickProduct.category} • In stock: ${stock} items available.`

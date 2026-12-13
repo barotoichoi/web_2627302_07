@@ -1,3 +1,35 @@
+<?php
+$checkoutSessionUser = function_exists('current_user') ? current_user() : null;
+$checkoutIsLoggedIn = $checkoutSessionUser !== null;
+$checkoutUserProfile = null;
+$checkoutAddresses = [];
+$checkoutDefaultAddr = null;
+
+if ($checkoutIsLoggedIn && isset($conn)) {
+    $uid = (int)($checkoutSessionUser['user_id'] ?? $checkoutSessionUser['id'] ?? 0);
+    if ($uid > 0) {
+        $checkoutUserProfile = getUserById($conn, $uid);
+        $checkoutAddresses = getCustomerAddresses($conn, $uid);
+        $checkoutDefaultAddr = getCustomerDefaultAddress($conn, $uid);
+    }
+}
+
+$prefillName = $checkoutDefaultAddr['recipient_name']
+    ?? $checkoutUserProfile['name']
+    ?? $checkoutSessionUser['name']
+    ?? '';
+$prefillEmail = $checkoutUserProfile['email']
+    ?? $checkoutSessionUser['email']
+    ?? '';
+$prefillPhone = $checkoutDefaultAddr['recipient_phone']
+    ?? $checkoutUserProfile['phone']
+    ?? $checkoutSessionUser['phone']
+    ?? '';
+$prefillStreet = $checkoutDefaultAddr['street_address'] ?? '';
+$prefillWard = $checkoutDefaultAddr['ward'] ?? '';
+$prefillDistrict = $checkoutDefaultAddr['district'] ?? '';
+$prefillCity = $checkoutDefaultAddr['city'] ?? '';
+?>
 
 <div class="checkout-page">
     <div class="checkout-container">
@@ -33,6 +65,7 @@
                                 <label for="customerName">Full Name *</label>
                                 <input type="text" id="customerName"
                                        name="customerName"
+                                       value="<?= htmlspecialchars($prefillName) ?>"
                                        placeholder="Enter your full name"
                                        required>
                                 <small class="checkout-error"></small>
@@ -42,6 +75,7 @@
                                 <label for="customerEmail">Email Address *</label>
                                 <input type="email" id="customerEmail"
                                        name="customerEmail"
+                                       value="<?= htmlspecialchars($prefillEmail) ?>"
                                        placeholder="example@email.com"
                                        required>
                                 <small class="checkout-error"></small>
@@ -51,6 +85,7 @@
                                 <label for="customerPhone">Phone Number *</label>
                                 <input type="tel" id="customerPhone"
                                        name="customerPhone"
+                                       value="<?= htmlspecialchars($prefillPhone) ?>"
                                        placeholder="Enter your phone number"
                                        required>
                                 <small class="checkout-error"></small>
@@ -59,30 +94,48 @@
                     </section>
 
                     <section class="checkout-section">
-                        <div class="checkout-section-heading">
-                            <span class="checkout-step">02</span>
-                            <div>
-                                <h2>Shipping Address</h2>
-                                <p>Where should we deliver your order?</p>
+                        <div class="checkout-section-heading checkout-heading-between">
+                            <div class="checkout-heading-left">
+                                <span class="checkout-step">02</span>
+                                <div>
+                                    <h2>Shipping Address</h2>
+                                    <p>Where should we deliver your order?</p>
+                                </div>
                             </div>
+
+                            <?php if ($checkoutIsLoggedIn && !is_admin()): ?>
+                                <button type="button" class="checkout-manage-addr-link" id="openAddrBookFromCheckout">
+                                    <i class="bi bi-journal-bookmark"></i> Sổ địa chỉ
+                                </button>
+                            <?php endif; ?>
                         </div>
+
+                        <?php if ($checkoutIsLoggedIn): ?>
+                            <div class="checkout-saved-addr-bar" id="checkoutSavedAddrBar" <?= empty($checkoutAddresses) ? 'hidden' : '' ?>>
+                                <label for="savedAddressSelect">
+                                    <i class="bi bi-geo-alt-fill"></i> Chọn từ địa chỉ đã lưu:
+                                </label>
+                                <select id="savedAddressSelect" class="checkout-saved-select"></select>
+                            </div>
+                        <?php endif; ?>
 
                         <div class="checkout-form-grid">
                             <div class="checkout-field checkout-full">
                                 <label for="shippingAddress">Street Address *</label>
                                 <input type="text" id="shippingAddress"
                                        name="shippingAddress"
+                                       value="<?= htmlspecialchars($prefillStreet) ?>"
                                        placeholder="House number, street name"
                                        required>
                                 <small class="checkout-error"></small>
                             </div>
 
                             <div class="checkout-field">
-                                <label for="shippingCity">City *</label>
-                                <input type="text" id="shippingCity"
-                                       name="shippingCity"
-                                       placeholder="City"
-                                       required>
+                                <label for="shippingWard">Ward / Commune</label>
+                                <input type="text" id="shippingWard"
+                                       name="shippingWard"
+                                       value="<?= htmlspecialchars($prefillWard) ?>"
+                                       placeholder="Ward / Commune (Optional)">
                                 <small class="checkout-error"></small>
                             </div>
 
@@ -90,10 +143,40 @@
                                 <label for="shippingDistrict">District *</label>
                                 <input type="text" id="shippingDistrict"
                                        name="shippingDistrict"
+                                       value="<?= htmlspecialchars($prefillDistrict) ?>"
                                        placeholder="District"
                                        required>
                                 <small class="checkout-error"></small>
                             </div>
+
+                            <div class="checkout-field checkout-full">
+                                <label for="shippingCity">City / Province *</label>
+                                <input type="text" id="shippingCity"
+                                       name="shippingCity"
+                                       value="<?= htmlspecialchars($prefillCity) ?>"
+                                       placeholder="City / Province"
+                                       required>
+                                <small class="checkout-error"></small>
+                            </div>
+
+                            <?php if ($checkoutIsLoggedIn): ?>
+                                <div class="checkout-field checkout-full">
+                                    <div class="checkout-default-box">
+                                        <label class="checkout-default-check" for="setAsDefaultAddress">
+                                            <input type="checkbox" id="setAsDefaultAddress" name="setAsDefaultAddress">
+                                            <span class="checkout-default-text">
+                                                <strong>Đặt địa chỉ đã nhập làm địa chỉ mặc định</strong>
+                                                <small>Lưu vào sổ địa chỉ của tài khoản và tự động điền cho những lần mua tiếp theo</small>
+                                            </span>
+                                        </label>
+
+                                        <button type="button" class="checkout-save-default-btn" id="saveDefaultNowBtn" hidden>
+                                            Lưu mặc định ngay
+                                        </button>
+                                    </div>
+                                    <small class="checkout-default-status" id="defaultSaveStatus" hidden></small>
+                                </div>
+                            <?php endif; ?>
 
                             <div class="checkout-field checkout-full">
                                 <label for="orderNote">Order Notes (Optional)</label>
@@ -119,19 +202,23 @@
                                        value="standard" checked>
                                 <span class="checkout-option-content">
                                     <strong>Standard Delivery</strong>
-                                    <small>3–5 business days</small>
+                                    <small>Within The day(<=20km)</small>
+                                    <small>1-2 day(>20km)</small>
                                 </span>
-                                <strong class="checkout-option-price">Free</strong>
+                                <strong class="checkout-option-price">Free (<=20km) <br>
+                                                                        20,000 VNĐ (>20km)</strong>
+                            
                             </label>
 
                             <label class="checkout-option">
                                 <input type="radio" name="delivery"
                                        value="express">
                                 <span class="checkout-option-content">
-                                    <strong>Express Delivery</strong>
-                                    <small>1–2 business days</small>
+                                    <strong>Express Delivery (In City)</strong>
+                                    <small>1 hour (<=20km)</small>
+                                    <small>7-8 hours (>20km)</small>
                                 </span>
-                                <strong class="checkout-option-price">$5.00</strong>
+                                <strong class="checkout-option-price">50,000 VNĐ</strong>
                             </label>
                         </div>
                     </section>
@@ -153,7 +240,7 @@
                                     <strong>Cash on Delivery</strong>
                                     <small>Pay when your order arrives</small>
                                 </span>
-                                <span class="checkout-payment-icon">💵</span>
+                                <i class="bi bi-cash-coin"></i>
                             </label>
 
                             <label class="checkout-option">
@@ -163,10 +250,11 @@
                                     <strong>Bank Transfer</strong>
                                     <small>Transfer payment to our bank account</small>
                                 </span>
-                                <span class="checkout-payment-icon">🏦</span>
+                                <i class="bi bi-bank"></i>
                             </label>
                         </div>
                     </section>
+                    
 
                 </div>
 
@@ -182,19 +270,19 @@
 
                     <div class="checkout-summary-row">
                         <span>Subtotal</span>
-                        <strong id="checkoutSubtotal">$0.00</strong>
+                        <strong id="checkoutSubtotal">0.00</strong>
                     </div>
 
                     <div class="checkout-summary-row">
                         <span>Shipping</span>
-                        <strong id="checkoutShipping">$0.00</strong>
+                        <strong id="checkoutShipping">0.00</strong>
                     </div>
 
                     <div class="checkout-summary-divider"></div>
 
                     <div class="checkout-grand-total">
                         <span>Total</span>
-                        <strong id="checkoutTotal">$0.00</strong>
+                        <strong id="checkoutTotal">0.00</strong>
                     </div>
 
                     <button type="submit" id="placeOrderBtn"
@@ -203,7 +291,8 @@
                     </button>
 
                     <p class="checkout-secure-note">
-                        🔒 Your information is protected and secure.
+                        Your information is protected and secure.
+                        <br>If your order is placed after 9 PM, we will deliver it by 8 AM the following day. 
                     </p>
 
                     <a href="index.php?page=cart"
@@ -221,256 +310,503 @@
             <h2>Order Placed Successfully!</h2>
             <p>Thank you for shopping with UniStationery.</p>
             <p>Your order number: <strong id="checkoutOrderId"></strong></p>
-            <a href="index.php?page=products">Continue Shopping</a>
+            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+                <a href="index.php?page=products">Continue Shopping</a>
+                <?php if ($checkoutIsLoggedIn && !is_admin()): ?>
+                    <a href="#" id="viewPlacedOrderBtn" style="background:#f0f5ff;color:#005da7;border:1px solid #cddbf5;">
+                        Xem đơn hàng đang vận chuyển
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
 
     </div>
 </div>
 
 <script>
-(function () {
-    const CART_KEY = "uniStationeryCart";
-    const ORDERS_KEY = "uniStationeryOrders";
+    (function () {
+        const CART_KEY = "uniStationeryCart";
+        const ORDERS_KEY = "uniStationeryOrders";
+        const IS_LOGGED_IN = <?= $checkoutIsLoggedIn ? 'true' : 'false' ?>;
 
-    const form = document.getElementById("checkoutForm");
-    const itemsContainer = document.getElementById("checkoutItems");
-    const subtotalElement = document.getElementById("checkoutSubtotal");
-    const shippingElement = document.getElementById("checkoutShipping");
-    const totalElement = document.getElementById("checkoutTotal");
-    const successSection = document.getElementById("checkoutSuccess");
-    const orderIdElement = document.getElementById("checkoutOrderId");
+        let savedAddresses = <?= json_encode($checkoutAddresses, JSON_UNESCAPED_UNICODE) ?>;
+        let userProfile = <?= json_encode($checkoutUserProfile, JSON_UNESCAPED_UNICODE) ?>;
 
-    let currentSubtotal = 0;
+        const form = document.getElementById("checkoutForm");
+        const placeOrderBtn = document.getElementById("placeOrderBtn");
+        const itemsContainer = document.getElementById("checkoutItems");
+        const subtotalElement = document.getElementById("checkoutSubtotal");
+        const shippingElement = document.getElementById("checkoutShipping");
+        const totalElement = document.getElementById("checkoutTotal");
+        const successSection = document.getElementById("checkoutSuccess");
+        const orderIdElement = document.getElementById("checkoutOrderId");
 
-    function getCart() {
-        try {
-            const cart = JSON.parse(localStorage.getItem(CART_KEY)) || [];
-            return Array.isArray(cart) ? cart : [];
-        } catch (error) {
-            return [];
+        const savedAddrBar = document.getElementById("checkoutSavedAddrBar");
+        const savedAddrSelect = document.getElementById("savedAddressSelect");
+        const setAsDefaultCheck = document.getElementById("setAsDefaultAddress");
+        const saveDefaultNowBtn = document.getElementById("saveDefaultNowBtn");
+        const defaultSaveStatus = document.getElementById("defaultSaveStatus");
+        const openAddrBookBtn = document.getElementById("openAddrBookFromCheckout");
+
+        let currentSubtotal = 0;
+
+        function getCart() {
+            try {
+                const cart = JSON.parse(localStorage.getItem(CART_KEY)) || [];
+                return Array.isArray(cart) ? cart : [];
+            } catch (error) {
+                return [];
+            }
         }
-    }
 
-    function formatPrice(price) {
-        return "$" + Number(price || 0).toFixed(2);
-    }
+        function formatPrice(price) {
+            return Number(price || 0).toFixed(2);
+        }
 
-    function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, function (char) {
-            return {
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#039;"
-            }[char];
-        });
-    }
-
-    function getShippingFee() {
-        const selected = document.querySelector(
-            'input[name="delivery"]:checked'
-        );
-
-        return selected && selected.value === "express" ? 5 : 0;
-    }
-
-    function updateTotal() {
-        const shipping = getShippingFee();
-
-        shippingElement.textContent = formatPrice(shipping);
-        totalElement.textContent = formatPrice(currentSubtotal + shipping);
-    }
-
-    function renderCheckout() {
-        const cart = getCart();
-
-        if (cart.length === 0) {
-            itemsContainer.innerHTML = `
-                <div class="checkout-empty">
-                    <p>Your shopping bag is empty.</p>
-                    <a href="index.php?page=products">Explore Products</a>
-                </div>
-            `;
-
-            form.querySelectorAll("input, textarea, button").forEach(el => {
-                el.disabled = true;
+        function escapeHTML(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#039;"
+                }[char];
             });
-
-            currentSubtotal = 0;
-            updateTotal();
-            return;
         }
 
-        currentSubtotal = cart.reduce((sum, item) => {
-            return sum + Number(item.price || 0) *
-                Math.max(1, Number(item.quantity) || 1);
-        }, 0);
+        function applyAddressToForm(addr) {
+            if (!addr) return;
+            document.getElementById("customerName").value =
+                addr.recipient_name || userProfile?.name || document.getElementById("customerName").value;
+            document.getElementById("customerPhone").value =
+                addr.recipient_phone || userProfile?.phone || document.getElementById("customerPhone").value;
+            document.getElementById("shippingAddress").value = addr.street_address || "";
+            document.getElementById("shippingWard").value = addr.ward || "";
+            document.getElementById("shippingDistrict").value = addr.district || "";
+            document.getElementById("shippingCity").value = addr.city || "";
+            clearErrors();
+        }
 
-        itemsContainer.innerHTML = cart.map(item => {
-            const name = escapeHTML(item.name || "Stationery Product");
-            const image = escapeHTML(item.image || "");
-            const quantity = Math.max(1, Number(item.quantity) || 1);
-            const price = Number(item.price) || 0;
+        function renderSavedAddressesDropdown(selectedId = null) {
+            if (!IS_LOGGED_IN || !savedAddrSelect || !savedAddrBar) return;
 
-            return `
-                <div class="checkout-item">
-                    <div class="checkout-item-image-wrap">
-                        <img src="${image}" alt="${name}"
-                             class="checkout-item-image"
-                             onerror="this.src='https://placehold.co/80x80/f0f3ff/414751?text=Item'">
-                        <span class="checkout-item-quantity">${quantity}</span>
-                    </div>
+            if (!Array.isArray(savedAddresses) || savedAddresses.length === 0) {
+                savedAddrBar.hidden = true;
+                savedAddrSelect.innerHTML = "";
+                return;
+            }
 
-                    <div class="checkout-item-info">
-                        <strong>${name}</strong>
-                        <small>Qty: ${quantity}</small>
-                    </div>
+            savedAddrBar.hidden = false;
+            const defaultAddr = savedAddresses.find(a => Number(a.is_default) === 1) || savedAddresses[0];
+            const targetId = selectedId !== null ? Number(selectedId) : Number(defaultAddr.address_id);
 
-                    <strong class="checkout-item-price">
-                        ${formatPrice(price * quantity)}
-                    </strong>
-                </div>
-            `;
-        }).join("");
+            savedAddrSelect.innerHTML = savedAddresses.map(addr => {
+                const isDef = Number(addr.is_default) === 1;
+                const summary = [
+                    addr.street_address,
+                    addr.ward,
+                    addr.district,
+                    addr.city
+                ].filter(Boolean).join(", ");
+                const label = `${isDef ? "[Mặc định] " : ""}${addr.recipient_name || ""} - ${summary}`;
+                return `<option value="${Number(addr.address_id)}" ${Number(addr.address_id) === targetId ? "selected" : ""}>${escapeHTML(label)}</option>`;
+            }).join("") + `<option value="custom">-- Nhập địa chỉ khác --</option>`;
+        }
 
-        subtotalElement.textContent = formatPrice(currentSubtotal);
-        updateTotal();
-    }
+        if (savedAddrSelect) {
+            renderSavedAddressesDropdown();
 
-    function clearErrors() {
-        document.querySelectorAll(".checkout-error").forEach(error => {
-            error.textContent = "";
-        });
+            savedAddrSelect.addEventListener("change", () => {
+                if (savedAddrSelect.value === "custom") {
+                    document.getElementById("shippingAddress").value = "";
+                    document.getElementById("shippingWard").value = "";
+                    document.getElementById("shippingDistrict").value = "";
+                    document.getElementById("shippingCity").value = "";
+                    document.getElementById("shippingAddress").focus();
+                    return;
+                }
 
-        document.querySelectorAll(".checkout-field input").forEach(input => {
-            input.classList.remove("checkout-invalid");
-        });
-    }
+                const chosen = savedAddresses.find(a => Number(a.address_id) === Number(savedAddrSelect.value));
+                if (chosen) {
+                    applyAddressToForm(chosen);
+                    if (setAsDefaultCheck) {
+                        setAsDefaultCheck.checked = false;
+                        if (saveDefaultNowBtn) saveDefaultNowBtn.hidden = true;
+                    }
+                }
+            });
+        }
 
-    function validateForm() {
-        clearErrors();
+        if (openAddrBookBtn) {
+            openAddrBookBtn.addEventListener("click", () => {
+                if (typeof window.openUniProfileModal === "function") {
+                    window.openUniProfileModal("addresses");
+                }
+            });
+        }
 
-        let isValid = true;
-
-        const requiredFields = [
-            ["customerName", "Please enter your full name."],
-            ["customerEmail", "Please enter your email address."],
-            ["customerPhone", "Please enter your phone number."],
-            ["shippingAddress", "Please enter your street address."],
-            ["shippingCity", "Please enter your city."],
-            ["shippingDistrict", "Please enter your district."]
-        ];
-
-        requiredFields.forEach(([id, message]) => {
-            const input = document.getElementById(id);
-
-            if (!input.value.trim()) {
-                showError(input, message);
-                isValid = false;
+        // Đồng bộ ngay khi người dùng sửa hồ sơ hoặc sổ địa chỉ trên Header Modal
+        window.addEventListener("uniProfileUpdated", event => {
+            const detail = event.detail || {};
+            if (detail.profile) {
+                userProfile = detail.profile;
+                if (userProfile.email) {
+                    document.getElementById("customerEmail").value = userProfile.email;
+                }
+            }
+            if (Array.isArray(detail.addresses)) {
+                savedAddresses = detail.addresses;
+                renderSavedAddressesDropdown();
+            }
+            if (detail.default_address) {
+                applyAddressToForm(detail.default_address);
+            } else if (detail.profile) {
+                document.getElementById("customerName").value = detail.profile.name || "";
+                document.getElementById("customerPhone").value = detail.profile.phone || "";
             }
         });
 
-        const email = document.getElementById("customerEmail");
-
-        if (email.value.trim() &&
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
-            showError(email, "Please enter a valid email address.");
-            isValid = false;
+        function showDefaultStatus(type, message) {
+            if (!defaultSaveStatus) return;
+            defaultSaveStatus.hidden = false;
+            defaultSaveStatus.className = "checkout-default-status " + type;
+            defaultSaveStatus.textContent = message;
         }
 
-        const phone = document.getElementById("customerPhone");
+        async function saveEnteredAddressAsDefault() {
+            const recipientName = document.getElementById("customerName").value.trim();
+            const recipientPhone = document.getElementById("customerPhone").value.trim();
+            const street = document.getElementById("shippingAddress").value.trim();
+            const ward = document.getElementById("shippingWard").value.trim();
+            const district = document.getElementById("shippingDistrict").value.trim();
+            const city = document.getElementById("shippingCity").value.trim();
 
-        if (phone.value.trim() &&
-            !/^[0-9+\-\s()]{8,15}$/.test(phone.value.trim())) {
-            showError(phone, "Please enter a valid phone number.");
-            isValid = false;
+            if (!street || !district || !city) {
+                showDefaultStatus("error", "Vui lòng nhập Số nhà/Tên đường, Quận/Huyện và Tỉnh/Thành phố trước khi lưu mặc định.");
+                return false;
+            }
+
+            const response = await fetch("api/users.php?action=addresses", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    recipient_name: recipientName,
+                    recipient_phone: recipientPhone,
+                    street_address: street,
+                    ward: ward,
+                    district: district,
+                    city: city,
+                    is_default: 1,
+                    upsert_by_location: true
+                })
+            });
+
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Không thể đặt địa chỉ mặc định.");
+            }
+
+            savedAddresses = Array.isArray(result.addresses) ? result.addresses : savedAddresses;
+            renderSavedAddressesDropdown(result.address_id || null);
+            showDefaultStatus("success", "✓ Đã lưu và đặt làm địa chỉ mặc định của tài khoản!");
+            return true;
         }
 
-        return isValid;
-    }
+        if (setAsDefaultCheck) {
+            setAsDefaultCheck.addEventListener("change", () => {
+                if (defaultSaveStatus) defaultSaveStatus.hidden = true;
+                if (saveDefaultNowBtn) {
+                    saveDefaultNowBtn.hidden = !setAsDefaultCheck.checked;
+                }
+            });
+        }
 
-    function showError(input, message) {
-        input.classList.add("checkout-invalid");
+        if (saveDefaultNowBtn) {
+            saveDefaultNowBtn.addEventListener("click", async () => {
+                saveDefaultNowBtn.disabled = true;
+                try {
+                    await saveEnteredAddressAsDefault();
+                } catch (err) {
+                    showDefaultStatus("error", err.message);
+                } finally {
+                    saveDefaultNowBtn.disabled = false;
+                }
+            });
+        }
 
-        const error = input
-            .closest(".checkout-field")
-            .querySelector(".checkout-error");
+        function getShippingFee() {
+            const selected = document.querySelector(
+                'input[name="delivery"]:checked'
+            );
 
-        error.textContent = message;
-    }
+            return selected && selected.value === "express" ? 50000 : 0;
+        }
 
-    form.addEventListener("change", function (event) {
-        if (event.target.name === "delivery") {
+        function updateTotal() {
+            const shipping = getShippingFee();
+
+            shippingElement.textContent = formatPrice(shipping);
+            totalElement.textContent = formatPrice(currentSubtotal + shipping);
+        }
+
+        function renderCheckout() {
+            const cart = getCart();
+
+            if (cart.length === 0) {
+                itemsContainer.innerHTML = `
+                    <div class="checkout-empty">
+                        <p>Your shopping bag is empty.</p>
+                        <a href="index.php?page=products">Explore Products</a>
+                    </div>
+                `;
+
+                placeOrderBtn.disabled = true;
+
+                currentSubtotal = 0;
+                updateTotal();
+                return;
+            }
+
+            placeOrderBtn.disabled = false;
+
+            currentSubtotal = cart.reduce((sum, item) => {
+                return sum + Number(item.price || 0) *
+                    Math.max(1, Number(item.quantity) || 1);
+            }, 0);
+
+            itemsContainer.innerHTML = cart.map(item => {
+                const name = escapeHTML(item.name || "Stationery Product");
+                const image = escapeHTML(item.image || "");
+                const quantity = Math.max(1, Number(item.quantity) || 1);
+                const price = Number(item.price) || 0;
+
+                return `
+                    <div class="checkout-item">
+                        <div class="checkout-item-image-wrap">
+                            <img src="${image}" alt="${name}"
+                                class="checkout-item-image"
+                                onerror="this.src='https://placehold.co/80x80/f0f3ff/414751?text=Item'">
+                            <span class="checkout-item-quantity">${quantity}</span>
+                        </div>
+
+                        <div class="checkout-item-info">
+                            <strong>${name}</strong>
+                            <small>Qty: ${quantity}</small>
+                        </div>
+
+                        <strong class="checkout-item-price">
+                            ${formatPrice(price * quantity)}
+                        </strong>
+                    </div>
+                `;
+            }).join("");
+
+            subtotalElement.textContent = formatPrice(currentSubtotal);
             updateTotal();
         }
-    });
 
-    form.addEventListener("submit", function (event) {
-        event.preventDefault();
+        function clearErrors() {
+            document.querySelectorAll(".checkout-error").forEach(error => {
+                error.textContent = "";
+            });
 
-        const cart = getCart();
-
-        if (cart.length === 0) {
-            alert("Your shopping bag is empty.");
-            return;
+            document.querySelectorAll(".checkout-field input").forEach(input => {
+                input.classList.remove("checkout-invalid");
+            });
         }
 
-        if (!validateForm()) {
-            const firstInvalid = document.querySelector(".checkout-invalid");
-            if (firstInvalid) firstInvalid.focus();
-            return;
+        function validateForm() {
+            clearErrors();
+
+            let isValid = true;
+
+            const requiredFields = [
+                ["customerName", "Please enter your full name."],
+                ["customerEmail", "Please enter your email address."],
+                ["customerPhone", "Please enter your phone number."],
+                ["shippingAddress", "Please enter your street address."],
+                ["shippingDistrict", "Please enter your district."],
+                ["shippingCity", "Please enter your city."]
+            ];
+
+            requiredFields.forEach(([id, message]) => {
+                const input = document.getElementById(id);
+
+                if (!input.value.trim()) {
+                    showError(input, message);
+                    isValid = false;
+                }
+            });
+
+            const email = document.getElementById("customerEmail");
+
+            if (email.value.trim() &&
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+                showError(email, "Please enter a valid email address.");
+                isValid = false;
+            }
+
+            const phone = document.getElementById("customerPhone");
+
+            if (phone.value.trim() &&
+                !/^[0-9+\-\s()]{8,15}$/.test(phone.value.trim())) {
+                showError(phone, "Please enter a valid phone number.");
+                isValid = false;
+            }
+
+            return isValid;
         }
 
-        const shippingFee = getShippingFee();
-        const orderId = "US" + Date.now().toString().slice(-8);
+        function showError(input, message) {
+            input.classList.add("checkout-invalid");
 
-        const order = {
-            orderId: orderId,
-            customer: {
+            const error = input
+                .closest(".checkout-field")
+                .querySelector(".checkout-error");
+
+            error.textContent = message;
+        }
+
+        form.addEventListener("change", function (event) {
+            if (event.target.name === "delivery") {
+                updateTotal();
+            }
+        });
+
+        form.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const cart = getCart();
+
+            if (cart.length === 0) {
+                alert("Your shopping bag is empty.");
+                return;
+            }
+
+            if (!validateForm()) {
+                const firstInvalid = document.querySelector(".checkout-invalid");
+                if (firstInvalid) firstInvalid.focus();
+                return;
+            }
+
+            placeOrderBtn.disabled = true;
+
+            // Nếu người dùng đã đăng nhập và tích chọn "Đặt địa chỉ đã nhập làm địa chỉ mặc định"
+            if (IS_LOGGED_IN && setAsDefaultCheck && setAsDefaultCheck.checked) {
+                try {
+                    await saveEnteredAddressAsDefault();
+                } catch (err) {
+                    alert(err.message);
+                    placeOrderBtn.disabled = false;
+                    return;
+                }
+            }
+
+            const shippingFee = getShippingFee();
+            let orderId = "US" + Date.now().toString().slice(-8);
+
+            const customerData = {
                 name: document.getElementById("customerName").value.trim(),
                 email: document.getElementById("customerEmail").value.trim(),
                 phone: document.getElementById("customerPhone").value.trim()
-            },
-            address: {
+            };
+            const addressData = {
                 street: document.getElementById("shippingAddress").value.trim(),
-                city: document.getElementById("shippingCity").value.trim(),
-                district: document.getElementById("shippingDistrict").value.trim()
-            },
-            note: document.getElementById("orderNote").value.trim(),
-            delivery: document.querySelector('input[name="delivery"]:checked').value,
-            payment: document.querySelector('input[name="payment"]:checked').value,
-            items: cart,
-            subtotal: currentSubtotal,
-            shipping: shippingFee,
-            total: currentSubtotal + shippingFee,
-            status: "Pending",
-            createdAt: new Date().toISOString()
-        };
+                ward: document.getElementById("shippingWard").value.trim(),
+                district: document.getElementById("shippingDistrict").value.trim(),
+                city: document.getElementById("shippingCity").value.trim()
+            };
+            const noteVal = document.getElementById("orderNote").value.trim();
+            const deliveryVal = document.querySelector('input[name="delivery"]:checked').value;
+            const paymentVal = document.querySelector('input[name="payment"]:checked').value;
 
-        let orders = [];
+            // Lưu đơn hàng vào database MySQL nếu đã đăng nhập
+            if (IS_LOGGED_IN) {
+                try {
+                    const apiRes = await fetch("api/orders.php", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            shipping_phone: customerData.phone,
+                            shipping_address: addressData.street,
+                            shipping_ward: addressData.ward,
+                            shipping_district: addressData.district,
+                            shipping_city: addressData.city,
+                            order_note: noteVal,
+                            delivery_method: deliveryVal,
+                            payment_method: paymentVal,
+                            items: cart
+                        })
+                    });
+                    const apiResult = await apiRes.json();
+                    if (!apiRes.ok || !apiResult.success) {
+                        throw new Error(apiResult.message || "Không thể tạo đơn hàng.");
+                    }
+                    if (apiResult.order_number) {
+                        orderId = apiResult.order_number;
+                    }
+                    const headerOrderBadge = document.getElementById("headerActiveOrderCount");
+                    if (headerOrderBadge && typeof apiResult.active_count !== "undefined") {
+                        headerOrderBadge.textContent = Number(apiResult.active_count);
+                    }
+                    window.dispatchEvent(new CustomEvent("uniOrdersUpdated"));
+                } catch (err) {
+                    alert(err.message);
+                    placeOrderBtn.disabled = false;
+                    return;
+                }
+            }
 
-        try {
-            orders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || [];
-        } catch (error) {
-            orders = [];
+            const order = {
+                orderId: orderId,
+                id: orderId,
+                customer: customerData,
+                address: addressData,
+                note: noteVal,
+                delivery: deliveryVal,
+                payment: paymentVal,
+                items: cart,
+                subtotal: currentSubtotal,
+                shipping: shippingFee,
+                total: currentSubtotal + shippingFee,
+                status: "Shipped",
+                createdAt: new Date().toISOString()
+            };
+
+            let orders = [];
+
+            try {
+                orders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || [];
+            } catch (error) {
+                orders = [];
+            }
+
+            orders.push(order);
+
+            localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+            localStorage.removeItem(CART_KEY);
+
+            form.hidden = true;
+            successSection.hidden = false;
+            orderIdElement.textContent = orderId;
+
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        });
+
+        const viewPlacedOrderBtn = document.getElementById("viewPlacedOrderBtn");
+        if (viewPlacedOrderBtn) {
+            viewPlacedOrderBtn.addEventListener("click", function (e) {
+                e.preventDefault();
+                if (typeof window.openUniOrdersModal === "function") {
+                    window.openUniOrdersModal("shipping");
+                }
+            });
         }
 
-        orders.push(order);
-
-        localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
-        localStorage.removeItem(CART_KEY);
-
-        form.hidden = true;
-        successSection.hidden = false;
-        orderIdElement.textContent = orderId;
-
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
-    });
-
-    renderCheckout();
-})();
+        renderCheckout();
+    })();
 </script>

@@ -1,6 +1,11 @@
-
 <?php
+ob_start();
 require_once __DIR__ . '/database/sync.php';
+if (trim((string)ob_get_contents()) === '') {
+    ob_end_clean();
+} else {
+    ob_end_flush();
+}
 require_once __DIR__ . '/includes/auth.php';
 $page = $_GET['page'] ?? 'home';
 
@@ -17,7 +22,7 @@ if (!in_array($page, $allowedPages)) {
 }
 
 if ($page === 'admin') require_admin();
-if (isset($_GET['login']) && !current_user()) $authError = 'Please log in with an admin account.';
+if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập bằng tài khoản Admin.';
 
 ?>
 
