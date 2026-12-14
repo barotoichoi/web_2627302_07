@@ -218,6 +218,10 @@ try {
         }
     }
 
+    // 6b. Tự động đồng bộ & sàng lọc sản phẩm từ data_products.txt mỗi khi chạy trang web
+    require_once __DIR__ . '/product_data_sync.php';
+    syncProductsFromTxtToDatabase($conn);
+
 } finally {
 
     // 7. Release lock

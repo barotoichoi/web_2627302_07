@@ -11,6 +11,8 @@ if (trim((string)ob_get_contents()) === '') {
 // Chọn database unistationary
 $conn->exec("USE `$dbname`");
 
+require_once __DIR__ . '/../database/product_data_sync.php';
+
 header('Content-Type: application/json; charset=utf-8');
 
 function respond(bool $success, string $message = '', array $data = [], int $status = 200): void {
@@ -95,8 +97,13 @@ try {
             ':image_url' => $image !== '' ? $image : null
         ]);
 
+        $newProductId = (int)$conn->lastInsertId();
+
+        // Tự động đồng bộ dữ liệu mới từ Database ra file data_products.txt
+        exportProductsFromDatabaseToTxt($conn);
+
         respond(true, 'Product added successfully.', [
-            'product_id' => (int)$conn->lastInsertId()
+            'product_id' => $newProductId
         ], 201);
     }
 
@@ -133,6 +140,9 @@ try {
             ':id' => $id
         ]);
 
+        // Tự động đồng bộ dữ liệu vừa sửa từ Database ra file data_products.txt
+        exportProductsFromDatabaseToTxt($conn);
+
         respond(true, 'Product updated successfully.');
     }
 
@@ -153,6 +163,9 @@ try {
         if ($stmt->rowCount() === 0) {
             respond(false, 'Product not found.', [], 404);
         }
+
+        // Tự động đồng bộ danh sách sản phẩm sau khi xóa ra file data_products.txt
+        exportProductsFromDatabaseToTxt($conn);
 
         respond(true, 'Product deleted successfully.');
     }
