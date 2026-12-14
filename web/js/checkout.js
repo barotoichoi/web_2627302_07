@@ -434,51 +434,49 @@
             return;
         }
 
-        // Nhánh 2: Cash on Delivery (COD) -> tạo đơn, xóa giỏ hàng, chuyển sang Cash Order Confirmed
-        if (IS_LOGGED_IN) {
-            try {
-                const draftForServer = {
-                    orderNumber: orderNumber,
-                    customer: customerData,
-                    address: addressData,
-                    note: noteVal,
-                    delivery: deliveryVal,
-                    items: cart
-                };
-                let apiResult;
-                if (flow && typeof flow.submitOrderToServer === "function") {
-                    apiResult = await flow.submitOrderToServer(draftForServer, "cod", "unpaid");
-                } else {
-                    const apiRes = await fetch("api/orders.php", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            order_number: orderNumber,
-                            shipping_phone: customerData.phone,
-                            shipping_address: addressData.street,
-                            shipping_ward: addressData.ward,
-                            shipping_district: addressData.district,
-                            shipping_city: addressData.city,
-                            order_note: noteVal,
-                            delivery_method: deliveryVal,
-                            payment_method: "cod",
-                            payment_status: "unpaid",
-                            items: cart
-                        })
-                    });
-                    apiResult = await apiRes.json();
-                    if (!apiRes.ok || !apiResult.success) {
-                        throw new Error(apiResult.message || "Không thể tạo đơn hàng.");
-                    }
+        // Nhánh 2: Cash on Delivery (COD) -> tạo đơn trong DB (cả đã đăng nhập và khách vãng lai), xóa giỏ hàng, chuyển sang Cash Order Confirmed
+        try {
+            const draftForServer = {
+                orderNumber: orderNumber,
+                customer: customerData,
+                address: addressData,
+                note: noteVal,
+                delivery: deliveryVal,
+                items: cart
+            };
+            let apiResult;
+            if (flow && typeof flow.submitOrderToServer === "function") {
+                apiResult = await flow.submitOrderToServer(draftForServer, "cod", "unpaid");
+            } else {
+                const apiRes = await fetch("api/orders.php", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        order_number: orderNumber,
+                        shipping_phone: customerData.phone,
+                        shipping_address: addressData.street,
+                        shipping_ward: addressData.ward,
+                        shipping_district: addressData.district,
+                        shipping_city: addressData.city,
+                        order_note: noteVal,
+                        delivery_method: deliveryVal,
+                        payment_method: "cod",
+                        payment_status: "unpaid",
+                        items: cart
+                    })
+                });
+                apiResult = await apiRes.json();
+                if (!apiRes.ok || !apiResult.success) {
+                    throw new Error(apiResult.message || "Không thể tạo đơn hàng.");
                 }
-                if (apiResult && apiResult.order_number) {
-                    orderNumber = apiResult.order_number;
-                }
-            } catch (err) {
-                alert(err.message);
-                placeOrderBtn.disabled = false;
-                return;
             }
+            if (apiResult && apiResult.order_number) {
+                orderNumber = apiResult.order_number;
+            }
+        } catch (err) {
+            alert(err.message);
+            placeOrderBtn.disabled = false;
+            return;
         }
 
         const order = {

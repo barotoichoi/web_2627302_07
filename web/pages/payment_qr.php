@@ -1,5 +1,4 @@
 <?php
-$isLoggedIn = function_exists('current_user') && current_user() !== null;
 $summaryTotalLabel = 'Total';
 $summaryTotalClass = 'total-blue';
 ?>
@@ -96,7 +95,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const flow = window.UniPaymentFlow;
     if (!flow) return;
 
-    const IS_LOGGED_IN = <?= $isLoggedIn ? 'true' : 'false' ?>;
     const notPaidBtn = document.getElementById("btnNotPaidYet");
     const paidBtn = document.getElementById("btnIHavePaid");
     const errorBox = document.getElementById("qrPaymentError");
@@ -142,11 +140,13 @@ document.addEventListener("DOMContentLoaded", function () {
                     pendingOrder.address.district &&
                     pendingOrder.address.city;
 
-                if (IS_LOGGED_IN && hasShipping) {
-                    const apiResult = await flow.submitOrderToServer(pendingOrder, "bank_transfer", "paid");
-                    if (apiResult && apiResult.order_number) {
-                        finalOrderNumber = apiResult.order_number;
-                    }
+                if (!hasShipping) {
+                    throw new Error("Thiếu thông tin giao hàng. Vui lòng quay lại trang Checkout để nhập đầy đủ thông tin.");
+                }
+
+                const apiResult = await flow.submitOrderToServer(pendingOrder, "bank_transfer", "paid");
+                if (apiResult && apiResult.order_number) {
+                    finalOrderNumber = apiResult.order_number;
                 }
 
                 const totals = flow.calculateTotals(pendingOrder.items, pendingOrder.delivery);

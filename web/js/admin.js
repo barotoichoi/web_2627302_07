@@ -327,7 +327,7 @@
             .slice(0, 5)
             .map(order => {
                 const status = String(order.order_status || 'pending').toLowerCase();
-                const customerName = order.customer_name || order.customer_account || 'Customer';
+                const customerName = order.customer_name || order.customer_account || (order.customer_id ? 'Customer' : 'Guest');
                 return `
                     <tr>
                         <td><strong>#${escapeHTML(order.order_number || order.order_id)}</strong></td>
@@ -1001,6 +1001,7 @@
                 o.customer_name,
                 o.customer_account,
                 o.customer_email,
+                o.customer_id ? '' : 'guest',
                 o.shipping_phone,
                 o.shipping_address,
                 o.shipping_district,
@@ -1037,7 +1038,7 @@
         orderList.innerHTML = pageItems.map(o => {
             const orderStatus = String(o.order_status || 'pending').toLowerCase();
             const paymentStatus = String(o.payment_status || 'unpaid').toLowerCase();
-            const customerDisplay = o.customer_name || o.customer_account || 'Customer';
+            const customerDisplay = o.customer_name || o.customer_account || (o.customer_id ? 'Customer' : 'Guest');
             const itemCount = Number(o.item_count || (o.items ? o.items.length : 0));
 
             return `
@@ -1103,9 +1104,9 @@
         document.getElementById('orderModalTitle').textContent =
             `Order #${order.order_number}`;
 
-        const customerInfo = [order.customer_name, order.customer_account ? `(@${order.customer_account})` : '']
-            .filter(Boolean)
-            .join(' ');
+        const customerInfo = order.customer_id
+            ? [order.customer_name, order.customer_account ? `(@${order.customer_account})` : ''].filter(Boolean).join(' ')
+            : 'Guest (Khách vãng lai)';
 
         document.getElementById('orderModalMeta').innerHTML = `
             <div>
