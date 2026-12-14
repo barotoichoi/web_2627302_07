@@ -844,6 +844,296 @@
   margin-top: 24px;
 }
 
+/* ================= ORDERS & PROMOTIONS EXTENSIONS ================= */
+
+.admin-toolbar-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #dfe8ff;
+  background: #f5f8ff;
+  color: #005da7;
+  border-radius: 9px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.admin-link-btn:hover {
+  background: #005da7;
+  border-color: #005da7;
+  color: #ffffff;
+}
+
+.admin-modal-medium {
+  max-width: 560px;
+}
+
+.admin-modal-wide {
+  max-width: 680px;
+}
+
+.admin-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-form-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-promo-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #eef3ff;
+  border: 1px dashed #93b4f5;
+  color: #005da7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.admin-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.admin-cell-stack strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #121c2c;
+}
+
+.admin-cell-stack small {
+  font-size: 11.5px;
+  color: #64748b;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ORDER & PAYMENT & PROMOTION STATUS BADGES */
+
+.admin-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  line-height: 1.2;
+}
+
+.admin-status-pending,
+.admin-status-unpaid,
+.admin-status-scheduled {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.admin-status-confirmed,
+.admin-status-processing {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.admin-status-shipped {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.admin-status-delivered,
+.admin-status-paid,
+.admin-status-active {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.admin-status-cancelled,
+.admin-status-failed,
+.admin-status-expired {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.admin-status-refunded,
+.admin-status-inactive {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.admin-view-btn {
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.admin-view-btn:hover {
+  background: #4338ca;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.admin-toggle-btn {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.admin-toggle-btn:hover {
+  background: #059669;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* ORDER DETAIL MODAL BOXES */
+
+.admin-order-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  background: #f8faff;
+  border: 1px solid #e6ecf8;
+  border-radius: 12px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+}
+
+.admin-order-meta-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-order-meta-grid span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.admin-order-meta-grid strong {
+  color: #121c2c;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.admin-order-items-box {
+  border: 1px solid #edf0f7;
+  border-radius: 12px;
+  padding: 13px 15px;
+  margin-bottom: 10px;
+  background: #ffffff;
+}
+
+.admin-order-items-box h4 {
+  font-size: 12.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #475569;
+  margin: 0 0 10px;
+}
+
+.admin-order-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.admin-order-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed #eef2f8;
+  font-size: 13px;
+}
+
+.admin-order-item-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.admin-order-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-order-item-left img {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  object-fit: contain;
+  background: #f1f5fe;
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+.admin-order-item-left div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-order-item-left strong {
+  font-size: 13px;
+  color: #121c2c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-order-item-left small {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.admin-order-totals {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #edf0f7;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.admin-order-totals-row {
+  display: flex;
+  justify-content: space-between;
+  color: #475569;
+}
+
+.admin-order-totals-row.total {
+  font-size: 14px;
+  font-weight: 800;
+  color: #005da7;
+  margin-top: 3px;
+}
+
 /* RESPONSIVE */
 
 @media (max-width: 1120px) {
@@ -893,6 +1183,16 @@
 
   .admin-filter-select {
     width: 100%;
+  }
+
+  .admin-toolbar-filters {
+    width: 100%;
+  }
+
+  .admin-form-row,
+  .admin-form-row-3,
+  .admin-order-meta-grid {
+    grid-template-columns: 1fr;
   }
 }
 

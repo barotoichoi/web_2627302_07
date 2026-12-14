@@ -310,7 +310,6 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
 
     </div>
 </div>
-<<<<<<< HEAD
 
 <script>
     (function () {
@@ -858,5 +857,3 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
         renderCheckout();
     })();
 </script>
-=======
->>>>>>> 4240b3e0acf5d301e83198e8ce562e03ec3e20ed

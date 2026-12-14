@@ -22,7 +22,7 @@ VALUES
 ('Metallic Color Gel Pen Set', 'Pens', 238000, 40, 'img/Pens/product-13.jpg'),
 ('Dual Brush Art Marker', 'Pens', 80000, 70, 'img/Pens/product-14.jpg'),
 ('Colored Ballpoint Pen Set', 'Pens', 150000, 65, 'img/Pens/product-15.jpg'),
-('Black Calligraphy Pen', 'Pens', 113000, 45, 'img/Pens/product-16.jpg'),
+('Black Calligraphy Pen', 'Pens', 113000, 45, 'img/Pens/product-16.png'),
 
 -- =========================================
 -- 2. NOTEBOOKS (12 PRODUCTS)
@@ -50,7 +50,7 @@ VALUES
 ('Casio fx-991EX ClassWiz Scientific Calculator', 'Study Tools', 750000, 30, 'img/Study Tools/product-33.jpg'),
 ('Compact Handheld Pencil Sharpener', 'Study Tools', 35000, 140, 'img/Study Tools/product-34.jpg'),
 ('Geometry Math Set', 'Study Tools', 150000, 60, 'img/Study Tools/product-35.jpg'),
-('透明 Plastic Protractor', 'Study Tools', 38000, 100, 'img/Study Tools/product-36.jpg'),
+('Plastic Protractor', 'Study Tools', 38000, 100, 'img/Study Tools/product-36.jpg'),
 ('Metal Compass Drawing Tool', 'Study Tools', 100000, 55, 'img/Study Tools/product-37.jpg'),
 ('Scientific Calculator with Cover', 'Study Tools', 500000, 35, 'img/Study Tools/product-38.jpg'),
 ('Dual Hole Pencil Sharpener', 'Study Tools', 55000, 90, 'img/Study Tools/product-39.jpg'),
