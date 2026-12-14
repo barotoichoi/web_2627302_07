@@ -150,17 +150,41 @@ if ((int)$lock->fetchColumn() !== 1) {
 
 try {
 
-    // 6. Process schema first, then data
+    require_once __DIR__ . '/user_data_sync.php';
+    require_once __DIR__ . '/product_data_sync.php';
+    require_once __DIR__ . '/promotion_data_sync.php';
+
+    // 6. Process schema first, sync users, products & promotions from TXT, then process remaining seed data
     foreach ($directories as $directory) {
 
         if (!is_dir($directory)) {
             continue;
         }
 
+        $dirName = basename($directory);
+        if ($dirName === 'data') {
+            syncUsersFromTxtToDatabase($conn);
+            syncProductsFromTxtToDatabase($conn);
+            syncPromotionsFromTxtToDatabase($conn);
+        }
+
         $files = glob($directory . '/*.sql') ?: [];
         sort($files, SORT_STRING);
 
         foreach ($files as $file) {
+
+            $relativePath = $dirName . '/' . basename($file);
+
+            // Bỏ qua các file SQL đã chuyển sang .txt để tránh import trùng 2 lần
+            if ($relativePath === 'data/data_user.sql' && is_file(getUsersTxtFilePath())) {
+                continue;
+            }
+            if ($relativePath === 'data/data_products.sql' && is_file(getProductsTxtFilePath())) {
+                continue;
+            }
+            if ($relativePath === 'data/data_promotion.sql' && is_file(getPromotionsTxtFilePath())) {
+                continue;
+            }
 
             $sqlContent = file_get_contents($file);
 
@@ -171,8 +195,6 @@ try {
             }
 
             $statements = splitSqlStatements($sqlContent);
-
-            $relativePath = basename($directory) . '/' . basename($file);
 
             foreach ($statements as $statement) {
 
@@ -218,9 +240,12 @@ try {
         }
     }
 
-    // 6b. Tự động đồng bộ & sàng lọc sản phẩm từ data_products.txt mỗi khi chạy trang web
-    require_once __DIR__ . '/product_data_sync.php';
-    syncProductsFromTxtToDatabase($conn);
+    // Đảm bảo vẫn đồng bộ file .txt kể cả khi không có thư mục data
+    if (!is_dir(__DIR__ . '/data')) {
+        syncUsersFromTxtToDatabase($conn);
+        syncProductsFromTxtToDatabase($conn);
+        syncPromotionsFromTxtToDatabase($conn);
+    }
 
 } finally {
 

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../api/users.php';
+require_once __DIR__ . '/../database/user_data_sync.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -31,7 +32,7 @@ function require_admin(): void {
 
 /**
  * Kiểm tra mật khẩu: hỗ trợ cả mật khẩu đã mã hóa password_hash()
- * và mật khẩu mẫu dạng chuỗi thuần trong data_user.sql (ví dụ: 123456)
+ * và mật khẩu mẫu dạng chuỗi thuần trong data_users.txt (ví dụ: 123456)
  */
 function verify_user_password(string $inputPassword, string $storedHash): bool {
     if ($storedHash === '') {
@@ -210,6 +211,9 @@ if ($action === 'register') {
             $newCustomerId = (int)$conn->lastInsertId();
 
             $conn->commit();
+
+            // Tự động đồng bộ tài khoản mới đăng ký ra file data_users.txt
+            exportUsersFromDatabaseToTxt($conn);
 
             login_user([
                 'user_id' => $newUserId,

@@ -11,6 +11,8 @@ if (trim((string)ob_get_contents()) === '') {
 // Chọn database unistationary từ cấu hình
 $conn->exec("USE `$dbname`");
 
+require_once __DIR__ . '/../database/user_data_sync.php';
+
 /**
  * Truy vấn toàn bộ danh sách user từ database
  */
@@ -277,6 +279,9 @@ if ($scriptFile !== false && $currentFile !== false && strcasecmp($scriptFile, $
                             ':user_id' => $sessionUserId
                         ]);
                     }
+
+                    // Tự động đồng bộ thông tin user vừa cập nhật ra file data_users.txt
+                    exportUsersFromDatabaseToTxt($conn);
 
                     // Đồng bộ lại thông tin mới vào Session
                     $_SESSION['user']['name'] = $name;
@@ -698,6 +703,9 @@ if ($scriptFile !== false && $currentFile !== false && strcasecmp($scriptFile, $
 
                 $conn->commit();
 
+                // Tự động đồng bộ user mới thêm từ Database ra file data_users.txt
+                exportUsersFromDatabaseToTxt($conn);
+
                 respond(true, 'User added successfully.', [
                     'user_id' => $newUserId
                 ], 201);
@@ -795,6 +803,10 @@ if ($scriptFile !== false && $currentFile !== false && strcasecmp($scriptFile, $
                 }
 
                 $conn->commit();
+
+                // Tự động đồng bộ user vừa chỉnh sửa từ Database ra file data_users.txt
+                exportUsersFromDatabaseToTxt($conn);
+
                 respond(true, 'User updated successfully.');
             } catch (PDOException $e) {
                 if ($conn->inTransaction()) {
@@ -826,6 +838,9 @@ if ($scriptFile !== false && $currentFile !== false && strcasecmp($scriptFile, $
             if ($stmt->rowCount() === 0) {
                 respond(false, 'User not found.', [], 404);
             }
+
+            // Tự động đồng bộ danh sách user sau khi xóa ra file data_users.txt
+            exportUsersFromDatabaseToTxt($conn);
 
             respond(true, 'User deleted successfully.');
         }

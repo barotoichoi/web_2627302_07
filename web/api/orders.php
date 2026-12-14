@@ -105,6 +105,105 @@ function getCustomerOrders(PDO $conn, int $userId): array {
     return $orders;
 }
 
+/**
+ * Lấy toàn bộ danh sách đơn hàng của hệ thống cho trang quản trị Admin
+ */
+function getAllOrdersForAdmin(PDO $conn): array {
+    $stmt = $conn->query("
+        SELECT
+            o.order_id,
+            o.order_number,
+            o.customer_id,
+            o.promotion_id,
+            pr.promotion_code,
+            u.user_id,
+            u.account AS customer_account,
+            u.name AS customer_name,
+            u.email AS customer_email,
+            u.phone AS customer_phone,
+            o.discount_amount,
+            o.order_note,
+            o.delivery_method,
+            o.payment_method,
+            o.shipping_phone,
+            o.shipping_address,
+            o.shipping_ward,
+            o.shipping_district,
+            o.shipping_city,
+            o.subtotal,
+            o.shipping_fee,
+            o.total_amount,
+            o.order_status,
+            o.payment_status,
+            o.created_at
+        FROM `orders` o
+        LEFT JOIN customer c ON c.customer_id = o.customer_id
+        LEFT JOIN `user` u ON u.user_id = c.user_id
+        LEFT JOIN promotion pr ON pr.promotion_id = o.promotion_id
+        ORDER BY o.created_at DESC, o.order_id DESC
+    ");
+    $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    if (empty($orders)) {
+        return [];
+    }
+
+    $orderIds = array_map(fn($o) => (int)$o['order_id'], $orders);
+    $placeholders = implode(',', array_fill(0, count($orderIds), '?'));
+
+    $itemStmt = $conn->prepare("
+        SELECT
+            oi.order_item_id,
+            oi.order_id,
+            oi.product_id,
+            oi.product_name,
+            oi.unit_price,
+            oi.quantity,
+            p.image_url
+        FROM order_item oi
+        LEFT JOIN product p ON p.product_id = oi.product_id
+        WHERE oi.order_id IN ($placeholders)
+        ORDER BY oi.order_item_id ASC
+    ");
+    $itemStmt->execute($orderIds);
+    $allItems = $itemStmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $itemsByOrder = [];
+    foreach ($allItems as $item) {
+        $oid = (int)$item['order_id'];
+        $itemsByOrder[$oid][] = [
+            'order_item_id' => (int)$item['order_item_id'],
+            'product_id' => $item['product_id'] !== null ? (int)$item['product_id'] : null,
+            'product_name' => $item['product_name'],
+            'unit_price' => (float)$item['unit_price'],
+            'quantity' => (int)$item['quantity'],
+            'image_url' => $item['image_url'] ?? ''
+        ];
+    }
+
+    foreach ($orders as &$order) {
+        $oid = (int)$order['order_id'];
+        $items = $itemsByOrder[$oid] ?? [];
+        $itemCount = 0;
+        foreach ($items as $it) {
+            $itemCount += (int)$it['quantity'];
+        }
+
+        $order['order_id'] = $oid;
+        $order['customer_id'] = $order['customer_id'] !== null ? (int)$order['customer_id'] : null;
+        $order['user_id'] = $order['user_id'] !== null ? (int)$order['user_id'] : null;
+        $order['subtotal'] = (float)$order['subtotal'];
+        $order['shipping_fee'] = (float)$order['shipping_fee'];
+        $order['discount_amount'] = (float)$order['discount_amount'];
+        $order['total_amount'] = (float)$order['total_amount'];
+        $order['item_count'] = $itemCount;
+        $order['items'] = $items;
+    }
+    unset($order);
+
+    return $orders;
+}
+
 // Chỉ chạy JSON endpoint khi file orders.php được gọi trực tiếp qua HTTP
 $ordersScriptFile = realpath($_SERVER['SCRIPT_FILENAME'] ?? '');
 $ordersCurrentFile = realpath(__FILE__);
@@ -133,6 +232,116 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
 
     try {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        $scope = trim($_GET['scope'] ?? '');
+        $currentRole = $_SESSION['user']['account_type'] ?? $_SESSION['user']['role'] ?? '';
+
+        // ================= ADMIN ORDER MANAGEMENT =================
+        if ($scope === 'admin') {
+            if ($currentRole !== 'admin') {
+                respondOrders(false, 'Admin only.', [], 403);
+            }
+
+            if ($method === 'GET') {
+                respondOrders(true, 'Admin orders loaded.', [
+                    'orders' => getAllOrdersForAdmin($conn)
+                ]);
+            }
+
+            $adminData = json_decode(file_get_contents('php://input'), true);
+            if (!is_array($adminData)) {
+                respondOrders(false, 'Invalid request data.', [], 400);
+            }
+
+            if ($method === 'PUT') {
+                $orderId = (int)($adminData['order_id'] ?? $adminData['id'] ?? 0);
+                $orderStatus = strtolower(trim((string)($adminData['order_status'] ?? '')));
+                $paymentStatus = strtolower(trim((string)($adminData['payment_status'] ?? '')));
+
+                $validOrderStatuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+                $validPaymentStatuses = ['unpaid', 'paid', 'failed', 'refunded'];
+
+                if ($orderId <= 0 || !in_array($orderStatus, $validOrderStatuses, true) || !in_array($paymentStatus, $validPaymentStatuses, true)) {
+                    respondOrders(false, 'Invalid order ID or status value.', [], 400);
+                }
+
+                $chk = $conn->prepare("SELECT order_id FROM `orders` WHERE order_id = :order_id LIMIT 1");
+                $chk->execute([':order_id' => $orderId]);
+                if (!$chk->fetch()) {
+                    respondOrders(false, 'Order not found.', [], 404);
+                }
+
+                if (isset($adminData['shipping_phone']) && isset($adminData['shipping_address'])) {
+                    $sPhone = trim((string)$adminData['shipping_phone']);
+                    $sAddr = trim((string)$adminData['shipping_address']);
+                    $sWard = trim((string)($adminData['shipping_ward'] ?? ''));
+                    $sDistrict = trim((string)($adminData['shipping_district'] ?? ''));
+                    $sCity = trim((string)($adminData['shipping_city'] ?? ''));
+                    $oNote = trim((string)($adminData['order_note'] ?? ''));
+
+                    if ($sPhone === '' || $sAddr === '') {
+                        respondOrders(false, 'Shipping phone and street address cannot be empty.', [], 400);
+                    }
+
+                    $upd = $conn->prepare("
+                        UPDATE `orders`
+                        SET
+                            order_status = :order_status,
+                            payment_status = :payment_status,
+                            shipping_phone = :shipping_phone,
+                            shipping_address = :shipping_address,
+                            shipping_ward = :shipping_ward,
+                            shipping_district = :shipping_district,
+                            shipping_city = :shipping_city,
+                            order_note = :order_note
+                        WHERE order_id = :order_id
+                    ");
+                    $upd->execute([
+                        ':order_status' => $orderStatus,
+                        ':payment_status' => $paymentStatus,
+                        ':shipping_phone' => $sPhone,
+                        ':shipping_address' => $sAddr,
+                        ':shipping_ward' => $sWard !== '' ? $sWard : null,
+                        ':shipping_district' => $sDistrict !== '' ? $sDistrict : null,
+                        ':shipping_city' => $sCity !== '' ? $sCity : null,
+                        ':order_note' => $oNote !== '' ? $oNote : null,
+                        ':order_id' => $orderId
+                    ]);
+                } else {
+                    $upd = $conn->prepare("
+                        UPDATE `orders`
+                        SET
+                            order_status = :order_status,
+                            payment_status = :payment_status
+                        WHERE order_id = :order_id
+                    ");
+                    $upd->execute([
+                        ':order_status' => $orderStatus,
+                        ':payment_status' => $paymentStatus,
+                        ':order_id' => $orderId
+                    ]);
+                }
+
+                respondOrders(true, 'Order updated successfully.');
+            }
+
+            if ($method === 'DELETE') {
+                $orderId = (int)($adminData['order_id'] ?? $adminData['id'] ?? 0);
+                if ($orderId <= 0) {
+                    respondOrders(false, 'Invalid order ID.', [], 400);
+                }
+
+                $del = $conn->prepare("DELETE FROM `orders` WHERE order_id = :order_id");
+                $del->execute([':order_id' => $orderId]);
+
+                if ($del->rowCount() === 0) {
+                    respondOrders(false, 'Order not found.', [], 404);
+                }
+
+                respondOrders(true, 'Order deleted successfully.');
+            }
+
+            respondOrders(false, 'Method not allowed.', [], 405);
+        }
 
         // GET: Lấy danh sách đơn hàng đang vận chuyển & lịch sử đơn hàng của customer
         if ($method === 'GET') {

@@ -43,7 +43,6 @@ $total_products = count($products);
                     <option value="featured">Sort by: Curated Featured</option>
                     <option value="low">Price: Low to High</option>
                     <option value="high">Price: High to Low</option>
-                    <option value="rating">Top Rated</option>
                     <option value="name">Name: A to Z</option>
                 </select>
             </div>
