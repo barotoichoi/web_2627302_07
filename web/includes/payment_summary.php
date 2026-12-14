@@ -1,0 +1,28 @@
+<?php
+$summaryTotalLabel = $summaryTotalLabel ?? 'Total';
+$summaryTotalClass = $summaryTotalClass ?? 'total-blue';
+?>
+<aside class="payment-summary-card">
+    <h2>Order Summary</h2>
+
+    <div id="paymentSummaryItems" class="summary-items-list"></div>
+
+    <div class="summary-divider"></div>
+
+    <div class="summary-row">
+        <span>Subtotal</span>
+        <strong id="paymentSummarySubtotal">0 VNĐ</strong>
+    </div>
+
+    <div class="summary-row">
+        <span id="paymentSummaryShippingLabel">Shipping (Standard)</span>
+        <strong id="paymentSummaryShipping">0 VNĐ</strong>
+    </div>
+
+    <div class="summary-divider"></div>
+
+    <div class="summary-total-row">
+        <span><?= htmlspecialchars($summaryTotalLabel) ?></span>
+        <strong id="paymentSummaryTotal" class="<?= htmlspecialchars($summaryTotalClass) ?>">0 VNĐ</strong>
+    </div>
+</aside>

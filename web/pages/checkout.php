@@ -274,19 +274,19 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
 
                     <div class="checkout-summary-row">
                         <span>Subtotal</span>
-                        <strong id="checkoutSubtotal">0.00</strong>
+                        <strong id="checkoutSubtotal">0 VNĐ</strong>
                     </div>
 
                     <div class="checkout-summary-row">
                         <span>Shipping</span>
-                        <strong id="checkoutShipping">0.00</strong>
+                        <strong id="checkoutShipping">0 VNĐ</strong>
                     </div>
 
                     <div class="checkout-summary-divider"></div>
 
                     <div class="checkout-grand-total">
                         <span>Total</span>
-                        <strong id="checkoutTotal">0.00</strong>
+                        <strong id="checkoutTotal">0 VNĐ</strong>
                     </div>
 
                     <button type="submit" id="placeOrderBtn"
@@ -308,21 +308,555 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
             </div>
         </form>
 
-        <!-- ORDER SUCCESS -->
-        <div id="checkoutSuccess" class="checkout-success" hidden>
-            <div class="checkout-success-icon">✓</div>
-            <h2>Order Placed Successfully!</h2>
-            <p>Thank you for shopping with UniStationery.</p>
-            <p>Your order number: <strong id="checkoutOrderId"></strong></p>
-            <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-                <a href="index.php?page=products">Continue Shopping</a>
-                <?php if ($checkoutIsLoggedIn && !is_admin()): ?>
-                    <a href="#" id="viewPlacedOrderBtn" style="background:#f0f5ff;color:#005da7;border:1px solid #cddbf5;">
-                        Xem đơn hàng đang vận chuyển
-                    </a>
-                <?php endif; ?>
-            </div>
-        </div>
-
     </div>
 </div>
+<<<<<<< HEAD
+
+<script>
+    (function () {
+        const CART_KEY = "uniStationeryCart";
+        const ORDERS_KEY = "uniStationeryOrders";
+        const IS_LOGGED_IN = <?= $checkoutIsLoggedIn ? 'true' : 'false' ?>;
+        const flow = window.UniPaymentFlow;
+
+        let savedAddresses = <?= json_encode($checkoutAddresses, JSON_UNESCAPED_UNICODE) ?>;
+        let userProfile = <?= json_encode($checkoutUserProfile, JSON_UNESCAPED_UNICODE) ?>;
+
+        const form = document.getElementById("checkoutForm");
+        const placeOrderBtn = document.getElementById("placeOrderBtn");
+        const itemsContainer = document.getElementById("checkoutItems");
+        const subtotalElement = document.getElementById("checkoutSubtotal");
+        const shippingElement = document.getElementById("checkoutShipping");
+        const totalElement = document.getElementById("checkoutTotal");
+
+        const savedAddrBar = document.getElementById("checkoutSavedAddrBar");
+        const savedAddrSelect = document.getElementById("savedAddressSelect");
+        const setAsDefaultCheck = document.getElementById("setAsDefaultAddress");
+        const saveDefaultNowBtn = document.getElementById("saveDefaultNowBtn");
+        const defaultSaveStatus = document.getElementById("defaultSaveStatus");
+        const openAddrBookBtn = document.getElementById("openAddrBookFromCheckout");
+
+        let currentSubtotal = 0;
+
+        function getCart() {
+            try {
+                const cart = JSON.parse(localStorage.getItem(CART_KEY)) || [];
+                return Array.isArray(cart) ? cart : [];
+            } catch (error) {
+                return [];
+            }
+        }
+
+        function formatPrice(price) {
+            if (flow && typeof flow.formatVND === "function") {
+                return flow.formatVND(price);
+            }
+            return Math.round(Number(price || 0)).toLocaleString("en-US") + " VNĐ";
+        }
+
+        function escapeHTML(value) {
+            return String(value ?? "").replace(/[&<>"']/g, function (char) {
+                return {
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#039;"
+                }[char];
+            });
+        }
+
+        function applyAddressToForm(addr) {
+            if (!addr) return;
+            document.getElementById("customerName").value =
+                addr.recipient_name || userProfile?.name || document.getElementById("customerName").value;
+            document.getElementById("customerPhone").value =
+                addr.recipient_phone || userProfile?.phone || document.getElementById("customerPhone").value;
+            document.getElementById("shippingAddress").value = addr.street_address || "";
+            document.getElementById("shippingWard").value = addr.ward || "";
+            document.getElementById("shippingDistrict").value = addr.district || "";
+            document.getElementById("shippingCity").value = addr.city || "";
+            clearErrors();
+        }
+
+        function renderSavedAddressesDropdown(selectedId = null) {
+            if (!IS_LOGGED_IN || !savedAddrSelect || !savedAddrBar) return;
+
+            if (!Array.isArray(savedAddresses) || savedAddresses.length === 0) {
+                savedAddrBar.hidden = true;
+                savedAddrSelect.innerHTML = "";
+                return;
+            }
+
+            savedAddrBar.hidden = false;
+            const defaultAddr = savedAddresses.find(a => Number(a.is_default) === 1) || savedAddresses[0];
+            const targetId = selectedId !== null ? Number(selectedId) : Number(defaultAddr.address_id);
+
+            savedAddrSelect.innerHTML = savedAddresses.map(addr => {
+                const isDef = Number(addr.is_default) === 1;
+                const summary = [
+                    addr.street_address,
+                    addr.ward,
+                    addr.district,
+                    addr.city
+                ].filter(Boolean).join(", ");
+                const label = `${isDef ? "[Mặc định] " : ""}${addr.recipient_name || ""} - ${summary}`;
+                return `<option value="${Number(addr.address_id)}" ${Number(addr.address_id) === targetId ? "selected" : ""}>${escapeHTML(label)}</option>`;
+            }).join("") + `<option value="custom">-- Nhập địa chỉ khác --</option>`;
+        }
+
+        if (savedAddrSelect) {
+            renderSavedAddressesDropdown();
+
+            savedAddrSelect.addEventListener("change", () => {
+                if (savedAddrSelect.value === "custom") {
+                    document.getElementById("shippingAddress").value = "";
+                    document.getElementById("shippingWard").value = "";
+                    document.getElementById("shippingDistrict").value = "";
+                    document.getElementById("shippingCity").value = "";
+                    document.getElementById("shippingAddress").focus();
+                    return;
+                }
+
+                const chosen = savedAddresses.find(a => Number(a.address_id) === Number(savedAddrSelect.value));
+                if (chosen) {
+                    applyAddressToForm(chosen);
+                    if (setAsDefaultCheck) {
+                        setAsDefaultCheck.checked = false;
+                        if (saveDefaultNowBtn) saveDefaultNowBtn.hidden = true;
+                    }
+                }
+            });
+        }
+
+        if (openAddrBookBtn) {
+            openAddrBookBtn.addEventListener("click", () => {
+                if (typeof window.openUniProfileModal === "function") {
+                    window.openUniProfileModal("addresses");
+                }
+            });
+        }
+
+        // Đồng bộ ngay khi người dùng sửa hồ sơ hoặc sổ địa chỉ trên Header Modal
+        window.addEventListener("uniProfileUpdated", event => {
+            const detail = event.detail || {};
+            if (detail.profile) {
+                userProfile = detail.profile;
+                if (userProfile.email) {
+                    document.getElementById("customerEmail").value = userProfile.email;
+                }
+            }
+            if (Array.isArray(detail.addresses)) {
+                savedAddresses = detail.addresses;
+                renderSavedAddressesDropdown();
+            }
+            if (detail.default_address) {
+                applyAddressToForm(detail.default_address);
+            } else if (detail.profile) {
+                document.getElementById("customerName").value = detail.profile.name || "";
+                document.getElementById("customerPhone").value = detail.profile.phone || "";
+            }
+        });
+
+        function showDefaultStatus(type, message) {
+            if (!defaultSaveStatus) return;
+            defaultSaveStatus.hidden = false;
+            defaultSaveStatus.className = "checkout-default-status " + type;
+            defaultSaveStatus.textContent = message;
+        }
+
+        async function saveEnteredAddressAsDefault() {
+            const recipientName = document.getElementById("customerName").value.trim();
+            const recipientPhone = document.getElementById("customerPhone").value.trim();
+            const street = document.getElementById("shippingAddress").value.trim();
+            const ward = document.getElementById("shippingWard").value.trim();
+            const district = document.getElementById("shippingDistrict").value.trim();
+            const city = document.getElementById("shippingCity").value.trim();
+
+            if (!street || !district || !city) {
+                showDefaultStatus("error", "Vui lòng nhập Số nhà/Tên đường, Quận/Huyện và Tỉnh/Thành phố trước khi lưu mặc định.");
+                return false;
+            }
+
+            const response = await fetch("api/users.php?action=addresses", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    recipient_name: recipientName,
+                    recipient_phone: recipientPhone,
+                    street_address: street,
+                    ward: ward,
+                    district: district,
+                    city: city,
+                    is_default: 1,
+                    upsert_by_location: true
+                })
+            });
+
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Không thể đặt địa chỉ mặc định.");
+            }
+
+            savedAddresses = Array.isArray(result.addresses) ? result.addresses : savedAddresses;
+            renderSavedAddressesDropdown(result.address_id || null);
+            showDefaultStatus("success", "✓ Đã lưu và đặt làm địa chỉ mặc định của tài khoản!");
+            return true;
+        }
+
+        if (setAsDefaultCheck) {
+            setAsDefaultCheck.addEventListener("change", () => {
+                if (defaultSaveStatus) defaultSaveStatus.hidden = true;
+                if (saveDefaultNowBtn) {
+                    saveDefaultNowBtn.hidden = !setAsDefaultCheck.checked;
+                }
+            });
+        }
+
+        if (saveDefaultNowBtn) {
+            saveDefaultNowBtn.addEventListener("click", async () => {
+                saveDefaultNowBtn.disabled = true;
+                try {
+                    await saveEnteredAddressAsDefault();
+                } catch (err) {
+                    showDefaultStatus("error", err.message);
+                } finally {
+                    saveDefaultNowBtn.disabled = false;
+                }
+            });
+        }
+
+        function getShippingFee() {
+            const selected = document.querySelector(
+                'input[name="delivery"]:checked'
+            );
+
+            return selected && selected.value === "express" ? 50000 : 0;
+        }
+
+        function updateTotal() {
+            const shipping = getShippingFee();
+
+            shippingElement.textContent = formatPrice(shipping);
+            totalElement.textContent = formatPrice(currentSubtotal + shipping);
+        }
+
+        function renderCheckout() {
+            const cart = getCart();
+
+            if (cart.length === 0) {
+                itemsContainer.innerHTML = `
+                    <div class="checkout-empty">
+                        <p>Your shopping bag is empty.</p>
+                        <a href="index.php?page=products">Explore Products</a>
+                    </div>
+                `;
+
+                placeOrderBtn.disabled = true;
+
+                currentSubtotal = 0;
+                updateTotal();
+                return;
+            }
+
+            placeOrderBtn.disabled = false;
+
+            currentSubtotal = cart.reduce((sum, item) => {
+                return sum + Number(item.price || 0) *
+                    Math.max(1, Number(item.quantity) || 1);
+            }, 0);
+
+            itemsContainer.innerHTML = cart.map(item => {
+                const name = escapeHTML(item.name || "Stationery Product");
+                const image = escapeHTML(item.image || "");
+                const quantity = Math.max(1, Number(item.quantity) || 1);
+                const price = Number(item.price) || 0;
+
+                return `
+                    <div class="checkout-item">
+                        <div class="checkout-item-image-wrap">
+                            <img src="${image}" alt="${name}"
+                                class="checkout-item-image"
+                                onerror="this.src='https://placehold.co/80x80/f0f3ff/414751?text=Item'">
+                            <span class="checkout-item-quantity">${quantity}</span>
+                        </div>
+
+                        <div class="checkout-item-info">
+                            <strong>${name}</strong>
+                            <small>Qty: ${quantity}</small>
+                        </div>
+
+                        <strong class="checkout-item-price">
+                            ${formatPrice(price * quantity)}
+                        </strong>
+                    </div>
+                `;
+            }).join("");
+
+            subtotalElement.textContent = formatPrice(currentSubtotal);
+            updateTotal();
+        }
+
+        function clearErrors() {
+            document.querySelectorAll(".checkout-error").forEach(error => {
+                error.textContent = "";
+            });
+
+            document.querySelectorAll(".checkout-field input").forEach(input => {
+                input.classList.remove("checkout-invalid");
+            });
+        }
+
+        function validateForm() {
+            clearErrors();
+
+            let isValid = true;
+
+            const requiredFields = [
+                ["customerName", "Please enter your full name."],
+                ["customerEmail", "Please enter your email address."],
+                ["customerPhone", "Please enter your phone number."],
+                ["shippingAddress", "Please enter your street address."],
+                ["shippingDistrict", "Please enter your district."],
+                ["shippingCity", "Please enter your city."]
+            ];
+
+            requiredFields.forEach(([id, message]) => {
+                const input = document.getElementById(id);
+
+                if (!input.value.trim()) {
+                    showError(input, message);
+                    isValid = false;
+                }
+            });
+
+            const email = document.getElementById("customerEmail");
+
+            if (email.value.trim() &&
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+                showError(email, "Please enter a valid email address.");
+                isValid = false;
+            }
+
+            const phone = document.getElementById("customerPhone");
+
+            if (phone.value.trim() &&
+                !/^[0-9+\-\s()]{8,15}$/.test(phone.value.trim())) {
+                showError(phone, "Please enter a valid phone number.");
+                isValid = false;
+            }
+
+            return isValid;
+        }
+
+        function showError(input, message) {
+            input.classList.add("checkout-invalid");
+
+            const error = input
+                .closest(".checkout-field")
+                .querySelector(".checkout-error");
+
+            error.textContent = message;
+        }
+
+        form.addEventListener("change", function (event) {
+            if (event.target.name === "delivery") {
+                updateTotal();
+            }
+        });
+
+        form.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const cart = getCart();
+
+            if (cart.length === 0) {
+                alert("Your shopping bag is empty.");
+                return;
+            }
+
+            if (!validateForm()) {
+                const firstInvalid = document.querySelector(".checkout-invalid");
+                if (firstInvalid) firstInvalid.focus();
+                return;
+            }
+
+            placeOrderBtn.disabled = true;
+
+            // Nếu người dùng đã đăng nhập và tích chọn "Đặt địa chỉ đã nhập làm địa chỉ mặc định"
+            if (IS_LOGGED_IN && setAsDefaultCheck && setAsDefaultCheck.checked) {
+                try {
+                    await saveEnteredAddressAsDefault();
+                } catch (err) {
+                    alert(err.message);
+                    placeOrderBtn.disabled = false;
+                    return;
+                }
+            }
+
+            const shippingFee = getShippingFee();
+
+            const customerData = {
+                name: document.getElementById("customerName").value.trim(),
+                email: document.getElementById("customerEmail").value.trim(),
+                phone: document.getElementById("customerPhone").value.trim()
+            };
+            const addressData = {
+                street: document.getElementById("shippingAddress").value.trim(),
+                ward: document.getElementById("shippingWard").value.trim(),
+                district: document.getElementById("shippingDistrict").value.trim(),
+                city: document.getElementById("shippingCity").value.trim()
+            };
+            const noteVal = document.getElementById("orderNote").value.trim();
+            const deliveryVal = document.querySelector('input[name="delivery"]:checked').value;
+            const paymentVal = document.querySelector('input[name="payment"]:checked').value;
+
+            const existingPending = flow ? flow.getPendingPayment() : null;
+            let orderNumber = (existingPending && existingPending.orderNumber)
+                ? existingPending.orderNumber
+                : (flow ? flow.generateOrderNumber() : "UNI-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000));
+
+            // Nhánh 1: Bank Transfer -> lưu draft, giữ nguyên giỏ hàng, chuyển sang màn hình QR
+            if (paymentVal === "bank") {
+                const pendingDraft = {
+                    orderNumber: orderNumber,
+                    customer: customerData,
+                    address: addressData,
+                    note: noteVal,
+                    delivery: deliveryVal,
+                    payment: "bank",
+                    items: cart,
+                    subtotal: currentSubtotal,
+                    shipping: shippingFee,
+                    total: currentSubtotal + shippingFee,
+                    createdAt: new Date().toISOString()
+                };
+                if (flow) {
+                    flow.savePendingPayment(pendingDraft);
+                }
+                window.location.href = "index.php?page=payment_qr";
+                return;
+            }
+
+            // Nhánh 2: Cash on Delivery (COD) -> tạo đơn, xóa giỏ hàng, chuyển sang Cash Order Confirmed
+            if (IS_LOGGED_IN) {
+                try {
+                    const draftForServer = {
+                        orderNumber: orderNumber,
+                        customer: customerData,
+                        address: addressData,
+                        note: noteVal,
+                        delivery: deliveryVal,
+                        items: cart
+                    };
+                    let apiResult;
+                    if (flow && typeof flow.submitOrderToServer === "function") {
+                        apiResult = await flow.submitOrderToServer(draftForServer, "cod", "unpaid");
+                    } else {
+                        const apiRes = await fetch("api/orders.php", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                order_number: orderNumber,
+                                shipping_phone: customerData.phone,
+                                shipping_address: addressData.street,
+                                shipping_ward: addressData.ward,
+                                shipping_district: addressData.district,
+                                shipping_city: addressData.city,
+                                order_note: noteVal,
+                                delivery_method: deliveryVal,
+                                payment_method: "cod",
+                                payment_status: "unpaid",
+                                items: cart
+                            })
+                        });
+                        apiResult = await apiRes.json();
+                        if (!apiRes.ok || !apiResult.success) {
+                            throw new Error(apiResult.message || "Không thể tạo đơn hàng.");
+                        }
+                    }
+                    if (apiResult && apiResult.order_number) {
+                        orderNumber = apiResult.order_number;
+                    }
+                } catch (err) {
+                    alert(err.message);
+                    placeOrderBtn.disabled = false;
+                    return;
+                }
+            }
+
+            const order = {
+                orderId: orderNumber,
+                id: orderNumber,
+                orderNumber: orderNumber,
+                customer: customerData,
+                address: addressData,
+                note: noteVal,
+                delivery: deliveryVal,
+                payment: "cod",
+                paymentStatus: "unpaid",
+                items: cart,
+                subtotal: currentSubtotal,
+                shipping: shippingFee,
+                total: currentSubtotal + shippingFee,
+                status: "Shipped",
+                createdAt: new Date().toISOString()
+            };
+
+            if (flow) {
+                flow.appendOrderHistory(order);
+                flow.saveConfirmedOrder(order);
+                flow.clearCart();
+                flow.clearPendingPayment();
+            } else {
+                let orders = [];
+                try {
+                    orders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || [];
+                } catch (error) {
+                    orders = [];
+                }
+                orders.push(order);
+                localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+                localStorage.removeItem(CART_KEY);
+            }
+
+            window.location.href = "index.php?page=order_confirmed_cash";
+        });
+
+        function restorePendingDraftToForm() {
+            if (!flow) return;
+            const pending = flow.getPendingPayment();
+            if (!pending) return;
+
+            if (pending.customer) {
+                if (pending.customer.name) document.getElementById("customerName").value = pending.customer.name;
+                if (pending.customer.email) document.getElementById("customerEmail").value = pending.customer.email;
+                if (pending.customer.phone) document.getElementById("customerPhone").value = pending.customer.phone;
+            }
+            if (pending.address) {
+                if (pending.address.street) document.getElementById("shippingAddress").value = pending.address.street;
+                if (typeof pending.address.ward === "string" && pending.address.ward !== "") {
+                    document.getElementById("shippingWard").value = pending.address.ward;
+                }
+                if (pending.address.district) document.getElementById("shippingDistrict").value = pending.address.district;
+                if (pending.address.city) document.getElementById("shippingCity").value = pending.address.city;
+            }
+            if (typeof pending.note === "string" && pending.note !== "") {
+                document.getElementById("orderNote").value = pending.note;
+            }
+            if (pending.delivery) {
+                const delRadio = document.querySelector(`input[name="delivery"][value="${pending.delivery}"]`);
+                if (delRadio) delRadio.checked = true;
+            }
+            if (pending.payment) {
+                const payRadio = document.querySelector(`input[name="payment"][value="${pending.payment}"]`);
+                if (payRadio) payRadio.checked = true;
+            }
+        }
+
+        restorePendingDraftToForm();
+        renderCheckout();
+    })();
+</script>
+=======
+>>>>>>> 4240b3e0acf5d301e83198e8ce562e03ec3e20ed

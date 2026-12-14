@@ -192,7 +192,10 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
             ];
             $paymentMethod = $paymentMap[$paymentRaw] ?? 'cod';
 
-            $shippingFee = $deliveryMethod === 'express' ? 5.00 : 0.00;
+            $shippingFee = $deliveryMethod === 'express' ? 50000.00 : 0.00;
+            $paymentStatus = ($paymentMethod === 'bank_transfer' && trim($data['payment_status'] ?? '') === 'paid')
+                ? 'paid'
+                : 'unpaid';
             $subtotal = 0.00;
             $normalizedItems = [];
 
@@ -213,7 +216,32 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
 
             $totalAmount = round($subtotal + $shippingFee, 2);
             $subtotal = round($subtotal, 2);
-            $orderNumber = 'US' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+
+            $requestedOrderNumber = strtoupper(ltrim(trim((string)($data['order_number'] ?? '')), '#'));
+            $orderNumber = '';
+
+            if (preg_match('/^UNI-\d{4}-\d{4,6}$/', $requestedOrderNumber)) {
+                $chkNum = $conn->prepare("SELECT COUNT(*) FROM `orders` WHERE order_number = :order_number");
+                $chkNum->execute([':order_number' => $requestedOrderNumber]);
+                if ((int)$chkNum->fetchColumn() === 0) {
+                    $orderNumber = $requestedOrderNumber;
+                }
+            }
+
+            if ($orderNumber === '') {
+                $chkNum = $conn->prepare("SELECT COUNT(*) FROM `orders` WHERE order_number = :order_number");
+                for ($attempt = 0; $attempt < 5; $attempt++) {
+                    $candidate = 'UNI-' . date('Y') . '-' . str_pad((string)random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+                    $chkNum->execute([':order_number' => $candidate]);
+                    if ((int)$chkNum->fetchColumn() === 0) {
+                        $orderNumber = $candidate;
+                        break;
+                    }
+                }
+                if ($orderNumber === '') {
+                    $orderNumber = 'UNI-' . date('Y') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+                }
+            }
 
             $conn->beginTransaction();
 
@@ -254,7 +282,7 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                         :shipping_fee,
                         :total_amount,
                         'shipped',
-                        'unpaid'
+                        :payment_status
                     )
                 ");
                 $insOrder->execute([
@@ -270,7 +298,8 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     ':shipping_city' => $shippingCity,
                     ':subtotal' => $subtotal,
                     ':shipping_fee' => $shippingFee,
-                    ':total_amount' => $totalAmount
+                    ':total_amount' => $totalAmount,
+                    ':payment_status' => $paymentStatus
                 ]);
 
                 $newOrderId = (int)$conn->lastInsertId();

@@ -81,7 +81,16 @@ function login_user(array $user, bool $remember = false): void {
         exit;
     }
 
-    $allowedRedirectPages = ['home', 'products', 'cart', 'checkout'];
+    $allowedRedirectPages = [
+        'home',
+        'products',
+        'cart',
+        'checkout',
+        'payment_qr',
+        'order_confirmed_cash',
+        'order_confirmed_bank',
+        'payment_failed'
+    ];
     $currentPage = $_GET['page'] ?? 'home';
     $targetPage = in_array($currentPage, $allowedRedirectPages, true) ? $currentPage : 'home';
 

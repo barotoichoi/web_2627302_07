@@ -14,12 +14,25 @@ $allowedPages = [
     'products',
     'cart',
     'checkout',
+    'payment_qr',
+    'order_confirmed_cash',
+    'order_confirmed_bank',
+    'payment_failed',
     'admin'
+];
+
+$paymentPages = [
+    'payment_qr',
+    'order_confirmed_cash',
+    'order_confirmed_bank',
+    'payment_failed'
 ];
 
 if (!in_array($page, $allowedPages)) {
     $page = 'home';
 }
+
+$pageCss = in_array($page, $paymentPages, true) ? 'payment' : $page;
 
 if ($page === 'admin') require_admin();
 if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập bằng tài khoản Admin.';
@@ -45,7 +58,10 @@ if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập 
     <link rel="stylesheet" href="css/style.css">
 
     <!-- CSS riêng từng page -->
-    <link rel="stylesheet" href="css/<?php echo htmlspecialchars($page); ?>.css">
+    <link rel="stylesheet" href="css/<?php echo htmlspecialchars($pageCss); ?>.css">
+
+    <!-- Payment flow state helpers -->
+    <script src="js/payment-flow.js"></script>
 </head>
 
 <body>
