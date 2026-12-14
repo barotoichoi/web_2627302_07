@@ -4,8 +4,8 @@
 # Tự động đồng bộ 2 chiều giữa Database (bảng product) và file .txt
 # ==============================================================================
 
-1 | 0.7mm Retractable Blue Ballpoint Pen | Pens | 38000.00 | 109 | img/Pens/product-01.jpg
-2 | Hexagonal 2B Wooden Pencil | Pens | 30000.00 | 137 | img/Pens/product-02.jpg
+1 | 0.7mm Retractable Blue Ballpoint Pen | Pens | 38000.00 | 108 | img/Pens/product-01.jpg
+2 | Hexagonal 2B Wooden Pencil | Pens | 30000.00 | 136 | img/Pens/product-02.jpg
 3 | 0.5mm Mechanical Drafting Pencil | Pens | 88000.00 | 78 | img/Pens/product-03.jpg
 4 | Chisel Tip Fluorescent Highlighter | Pens | 55000.00 | 95 | img/Pens/product-04.jpg
 5 | Dry-Erase Bullet Tip Whiteboard Marker | Pens | 60000.00 | 85 | img/Pens/product-05.jpg

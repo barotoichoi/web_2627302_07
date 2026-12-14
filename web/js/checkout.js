@@ -7,6 +7,7 @@
     if (!pageEl || !form) return;
 
     const IS_LOGGED_IN = pageEl.dataset.loggedIn === "1";
+    const flow = window.UniPaymentFlow;
 
     let savedAddresses = [];
     let userProfile = null;
@@ -23,8 +24,6 @@
     const subtotalElement = document.getElementById("checkoutSubtotal");
     const shippingElement = document.getElementById("checkoutShipping");
     const totalElement = document.getElementById("checkoutTotal");
-    const successSection = document.getElementById("checkoutSuccess");
-    const orderIdElement = document.getElementById("checkoutOrderId");
 
     const savedAddrBar = document.getElementById("checkoutSavedAddrBar");
     const savedAddrSelect = document.getElementById("savedAddressSelect");
@@ -45,7 +44,10 @@
     }
 
     function formatPrice(price) {
-        return Number(price || 0).toFixed(2);
+        if (flow && typeof flow.formatVND === "function") {
+            return flow.formatVND(price);
+        }
+        return Math.round(Number(price || 0)).toLocaleString("en-US") + " VNĐ";
     }
 
     function escapeHTML(value) {
@@ -389,7 +391,6 @@
         }
 
         const shippingFee = getShippingFee();
-        let orderId = "US" + Date.now().toString().slice(-8);
 
         const customerData = {
             name: document.getElementById("customerName").value.trim(),
@@ -406,36 +407,73 @@
         const deliveryVal = document.querySelector('input[name="delivery"]:checked').value;
         const paymentVal = document.querySelector('input[name="payment"]:checked').value;
 
-        // Lưu đơn hàng vào database MySQL nếu đã đăng nhập
+        const existingPending = flow ? flow.getPendingPayment() : null;
+        let orderNumber = (existingPending && existingPending.orderNumber)
+            ? existingPending.orderNumber
+            : (flow ? flow.generateOrderNumber() : "UNI-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000));
+
+        // Nhánh 1: Bank Transfer -> lưu draft, giữ nguyên giỏ hàng, chuyển sang màn hình QR
+        if (paymentVal === "bank") {
+            const pendingDraft = {
+                orderNumber: orderNumber,
+                customer: customerData,
+                address: addressData,
+                note: noteVal,
+                delivery: deliveryVal,
+                payment: "bank",
+                items: cart,
+                subtotal: currentSubtotal,
+                shipping: shippingFee,
+                total: currentSubtotal + shippingFee,
+                createdAt: new Date().toISOString()
+            };
+            if (flow) {
+                flow.savePendingPayment(pendingDraft);
+            }
+            window.location.href = "index.php?page=payment_qr";
+            return;
+        }
+
+        // Nhánh 2: Cash on Delivery (COD) -> tạo đơn, xóa giỏ hàng, chuyển sang Cash Order Confirmed
         if (IS_LOGGED_IN) {
             try {
-                const apiRes = await fetch("api/orders.php", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        shipping_phone: customerData.phone,
-                        shipping_address: addressData.street,
-                        shipping_ward: addressData.ward,
-                        shipping_district: addressData.district,
-                        shipping_city: addressData.city,
-                        order_note: noteVal,
-                        delivery_method: deliveryVal,
-                        payment_method: paymentVal,
-                        items: cart
-                    })
-                });
-                const apiResult = await apiRes.json();
-                if (!apiRes.ok || !apiResult.success) {
-                    throw new Error(apiResult.message || "Không thể tạo đơn hàng.");
+                const draftForServer = {
+                    orderNumber: orderNumber,
+                    customer: customerData,
+                    address: addressData,
+                    note: noteVal,
+                    delivery: deliveryVal,
+                    items: cart
+                };
+                let apiResult;
+                if (flow && typeof flow.submitOrderToServer === "function") {
+                    apiResult = await flow.submitOrderToServer(draftForServer, "cod", "unpaid");
+                } else {
+                    const apiRes = await fetch("api/orders.php", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            order_number: orderNumber,
+                            shipping_phone: customerData.phone,
+                            shipping_address: addressData.street,
+                            shipping_ward: addressData.ward,
+                            shipping_district: addressData.district,
+                            shipping_city: addressData.city,
+                            order_note: noteVal,
+                            delivery_method: deliveryVal,
+                            payment_method: "cod",
+                            payment_status: "unpaid",
+                            items: cart
+                        })
+                    });
+                    apiResult = await apiRes.json();
+                    if (!apiRes.ok || !apiResult.success) {
+                        throw new Error(apiResult.message || "Không thể tạo đơn hàng.");
+                    }
                 }
-                if (apiResult.order_number) {
-                    orderId = apiResult.order_number;
+                if (apiResult && apiResult.order_number) {
+                    orderNumber = apiResult.order_number;
                 }
-                const headerOrderBadge = document.getElementById("headerActiveOrderCount");
-                if (headerOrderBadge && typeof apiResult.active_count !== "undefined") {
-                    headerOrderBadge.textContent = Number(apiResult.active_count);
-                }
-                window.dispatchEvent(new CustomEvent("uniOrdersUpdated"));
             } catch (err) {
                 alert(err.message);
                 placeOrderBtn.disabled = false;
@@ -444,13 +482,15 @@
         }
 
         const order = {
-            orderId: orderId,
-            id: orderId,
+            orderId: orderNumber,
+            id: orderNumber,
+            orderNumber: orderNumber,
             customer: customerData,
             address: addressData,
             note: noteVal,
             delivery: deliveryVal,
-            payment: paymentVal,
+            payment: "cod",
+            paymentStatus: "unpaid",
             items: cart,
             subtotal: currentSubtotal,
             shipping: shippingFee,
@@ -459,38 +499,57 @@
             createdAt: new Date().toISOString()
         };
 
-        let orders = [];
-
-        try {
-            orders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || [];
-        } catch (error) {
-            orders = [];
+        if (flow) {
+            flow.appendOrderHistory(order);
+            flow.saveConfirmedOrder(order);
+            flow.clearCart();
+            flow.clearPendingPayment();
+        } else {
+            let orders = [];
+            try {
+                orders = JSON.parse(localStorage.getItem(ORDERS_KEY)) || [];
+            } catch (error) {
+                orders = [];
+            }
+            orders.push(order);
+            localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+            localStorage.removeItem(CART_KEY);
         }
 
-        orders.push(order);
-
-        localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
-        localStorage.removeItem(CART_KEY);
-
-        form.hidden = true;
-        successSection.hidden = false;
-        orderIdElement.textContent = orderId;
-
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
+        window.location.href = "index.php?page=order_confirmed_cash";
     });
 
-    const viewPlacedOrderBtn = document.getElementById("viewPlacedOrderBtn");
-    if (viewPlacedOrderBtn) {
-        viewPlacedOrderBtn.addEventListener("click", function (e) {
-            e.preventDefault();
-            if (typeof window.openUniOrdersModal === "function") {
-                window.openUniOrdersModal("shipping");
+    function restorePendingDraftToForm() {
+        if (!flow) return;
+        const pending = flow.getPendingPayment();
+        if (!pending) return;
+
+        if (pending.customer) {
+            if (pending.customer.name) document.getElementById("customerName").value = pending.customer.name;
+            if (pending.customer.email) document.getElementById("customerEmail").value = pending.customer.email;
+            if (pending.customer.phone) document.getElementById("customerPhone").value = pending.customer.phone;
+        }
+        if (pending.address) {
+            if (pending.address.street) document.getElementById("shippingAddress").value = pending.address.street;
+            if (typeof pending.address.ward === "string" && pending.address.ward !== "") {
+                document.getElementById("shippingWard").value = pending.address.ward;
             }
-        });
+            if (pending.address.district) document.getElementById("shippingDistrict").value = pending.address.district;
+            if (pending.address.city) document.getElementById("shippingCity").value = pending.address.city;
+        }
+        if (typeof pending.note === "string" && pending.note !== "") {
+            document.getElementById("orderNote").value = pending.note;
+        }
+        if (pending.delivery) {
+            const delRadio = document.querySelector(`input[name="delivery"][value="${pending.delivery}"]`);
+            if (delRadio) delRadio.checked = true;
+        }
+        if (pending.payment) {
+            const payRadio = document.querySelector(`input[name="payment"][value="${pending.payment}"]`);
+            if (payRadio) payRadio.checked = true;
+        }
     }
 
+    restorePendingDraftToForm();
     renderCheckout();
 })();
