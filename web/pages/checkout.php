@@ -31,7 +31,11 @@ $prefillDistrict = $checkoutDefaultAddr['district'] ?? '';
 $prefillCity = $checkoutDefaultAddr['city'] ?? '';
 ?>
 
-<div class="checkout-page">
+<div class="checkout-page"
+     id="checkoutPage"
+     data-logged-in="<?= $checkoutIsLoggedIn ? '1' : '0' ?>"
+     data-addresses="<?= htmlspecialchars(json_encode($checkoutAddresses, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>"
+     data-profile="<?= htmlspecialchars(json_encode($checkoutUserProfile, JSON_UNESCAPED_UNICODE) ?: 'null', ENT_QUOTES, 'UTF-8') ?>">
     <div class="checkout-container">
 
         <div class="checkout-breadcrumb">
@@ -306,6 +310,7 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
 
     </div>
 </div>
+<<<<<<< HEAD
 
 <script>
     (function () {
@@ -853,3 +858,5 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
         renderCheckout();
     })();
 </script>
+=======
+>>>>>>> 4240b3e0acf5d301e83198e8ce562e03ec3e20ed

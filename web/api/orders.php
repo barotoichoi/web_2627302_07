@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/users.php';
+require_once __DIR__ . '/../database/product_data_sync.php';
 
 /**
  * Đếm số đơn hàng đang xử lý / đang vận chuyển của user
@@ -334,6 +335,9 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 }
 
                 $conn->commit();
+
+                // Đồng bộ số lượng tồn kho mới ra file data_products.txt
+                exportProductsFromDatabaseToTxt($conn);
 
                 respondOrders(true, 'Đặt hàng thành công!', [
                     'order_id' => $newOrderId,

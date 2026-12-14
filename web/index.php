@@ -74,9 +74,14 @@ if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập 
         <?php include "pages/$page.php"; ?>
     </main>
     
-    <!-- JS -->
+    <!-- JS chung -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/script.js"></script>
+
+    <!-- JS riêng từng page -->
+    <?php if (file_exists(__DIR__ . "/js/$page.js")): ?>
+        <script src="js/<?php echo htmlspecialchars($page); ?>.js"></script>
+    <?php endif; ?>
 
 </body>
 </html>
