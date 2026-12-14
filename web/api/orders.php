@@ -204,6 +204,24 @@ function getAllOrdersForAdmin(PDO $conn): array {
     return $orders;
 }
 
+/**
+ * Đảm bảo cột orders.customer_id cho phép NULL để hỗ trợ đơn hàng không đăng nhập (khách vãng lai)
+ */
+function ensureOrdersCustomerIdNullable(PDO $conn): void {
+    $colStmt = $conn->query("
+        SELECT IS_NULLABLE
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'orders'
+          AND COLUMN_NAME = 'customer_id'
+        LIMIT 1
+    ");
+    $isNullable = $colStmt->fetchColumn();
+    if ($isNullable === 'NO') {
+        $conn->exec("ALTER TABLE `orders` MODIFY COLUMN `customer_id` INT DEFAULT NULL");
+    }
+}
+
 // Chỉ chạy JSON endpoint khi file orders.php được gọi trực tiếp qua HTTP
 $ordersScriptFile = realpath($_SERVER['SCRIPT_FILENAME'] ?? '');
 $ordersCurrentFile = realpath(__FILE__);
@@ -226,9 +244,6 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
     }
 
     $sessionUserId = (int)($_SESSION['user']['user_id'] ?? $_SESSION['user']['id'] ?? 0);
-    if ($sessionUserId <= 0) {
-        respondOrders(false, 'Vui lòng đăng nhập để xem đơn hàng.', [], 401);
-    }
 
     try {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
@@ -237,6 +252,9 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
 
         // ================= ADMIN ORDER MANAGEMENT =================
         if ($scope === 'admin') {
+            if ($sessionUserId <= 0) {
+                respondOrders(false, 'Vui lòng đăng nhập để quản lý đơn hàng.', [], 401);
+            }
             if ($currentRole !== 'admin') {
                 respondOrders(false, 'Admin only.', [], 403);
             }
@@ -345,6 +363,10 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
 
         // GET: Lấy danh sách đơn hàng đang vận chuyển & lịch sử đơn hàng của customer
         if ($method === 'GET') {
+            if ($sessionUserId <= 0) {
+                respondOrders(false, 'Vui lòng đăng nhập để xem đơn hàng.', [], 401);
+            }
+
             $allOrders = getCustomerOrders($conn, $sessionUserId);
             $shippingStatuses = ['pending', 'confirmed', 'processing', 'shipped'];
 
@@ -412,7 +434,10 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 $qty = max(1, (int)($item['quantity'] ?? 1));
                 $price = max(0, (float)($item['price'] ?? 0));
                 $prodId = isset($item['id']) && (int)$item['id'] > 0 ? (int)$item['id'] : null;
-                $prodName = trim($item['name'] ?? 'Stationery Item');
+                $prodName = trim((string)($item['name'] ?? ''));
+                if ($prodName === '') {
+                    $prodName = 'Stationery Item';
+                }
 
                 $subtotal += $price * $qty;
                 $normalizedItems[] = [
@@ -452,10 +477,16 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 }
             }
 
+            if ($sessionUserId <= 0) {
+                ensureOrdersCustomerIdNullable($conn);
+            }
+
             $conn->beginTransaction();
 
             try {
-                $customerId = ensureCustomerRecord($conn, $sessionUserId);
+                $customerId = $sessionUserId > 0
+                    ? ensureCustomerRecord($conn, $sessionUserId)
+                    : null;
 
                 $insOrder = $conn->prepare("
                     INSERT INTO `orders` (
@@ -526,19 +557,29 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     WHERE product_id = :product_id
                 ");
 
+                $chkProduct = $conn->prepare("SELECT product_id FROM product WHERE product_id = :product_id LIMIT 1");
+
                 foreach ($normalizedItems as $ni) {
+                    $validProductId = null;
+                    if ($ni['product_id'] !== null) {
+                        $chkProduct->execute([':product_id' => $ni['product_id']]);
+                        if ($chkProduct->fetchColumn() !== false) {
+                            $validProductId = $ni['product_id'];
+                        }
+                    }
+
                     $insItem->execute([
                         ':order_id' => $newOrderId,
-                        ':product_id' => $ni['product_id'],
+                        ':product_id' => $validProductId,
                         ':product_name' => $ni['product_name'],
                         ':unit_price' => $ni['unit_price'],
                         ':quantity' => $ni['quantity']
                     ]);
 
-                    if ($ni['product_id'] !== null) {
+                    if ($validProductId !== null) {
                         $updStock->execute([
                             ':qty' => $ni['quantity'],
-                            ':product_id' => $ni['product_id']
+                            ':product_id' => $validProductId
                         ]);
                     }
                 }
@@ -551,7 +592,8 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 respondOrders(true, 'Đặt hàng thành công!', [
                     'order_id' => $newOrderId,
                     'order_number' => $orderNumber,
-                    'active_count' => getActiveOrderCount($conn, $sessionUserId)
+                    'customer_id' => $customerId,
+                    'active_count' => $sessionUserId > 0 ? getActiveOrderCount($conn, $sessionUserId) : 0
                 ], 201);
             } catch (PDOException $e) {
                 if ($conn->inTransaction()) {
@@ -563,6 +605,10 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
 
         // PUT: Khách hàng xác nhận đã nhận hàng hoặc hủy đơn đang chờ
         if ($method === 'PUT') {
+            if ($sessionUserId <= 0) {
+                respondOrders(false, 'Vui lòng đăng nhập để cập nhật đơn hàng.', [], 401);
+            }
+
             $orderId = (int)($data['order_id'] ?? 0);
             $newAction = trim($data['order_action'] ?? '');
 

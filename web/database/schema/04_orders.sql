@@ -10,7 +10,7 @@ USE unistationary;
 CREATE TABLE IF NOT EXISTS orders (
     order_id INT AUTO_INCREMENT PRIMARY KEY,
     order_number VARCHAR(50) NOT NULL,
-    customer_id INT NOT NULL,
+    customer_id INT DEFAULT NULL,
     promotion_id INT DEFAULT NULL,
 
     discount_amount DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
@@ -72,3 +72,6 @@ CREATE TABLE IF NOT EXISTS orders (
         CHECK (total_amount >= 0)
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE orders
+    MODIFY COLUMN customer_id INT DEFAULT NULL;
