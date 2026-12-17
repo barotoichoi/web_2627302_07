@@ -40,7 +40,7 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
 
         <div class="checkout-breadcrumb">
             <a href="index.php?page=cart">SHOPPING BAG</a>
-            <span>›</span>
+            <span>></span>
             <strong>CHECKOUT</strong>
         </div>
 
