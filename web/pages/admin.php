@@ -480,8 +480,9 @@ $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
             <label>Stock</label>
             <input type="number" id="productStock" min="0" step="1" required>
 
-            <label>Image Path / URL</label>
-            <input type="text" id="productImage" placeholder="img/Pens/product-01.jpg or https://example.com/image.jpg">
+            <label>Image File Name</label>
+            <input type="text" id="productImage" placeholder="e.g. Blue Gel Pen.jpg">
+            <small class="admin-input-hint" id="productImageHint">Tên sản phẩm&gt;.jpg</small>
 
             <div class="admin-modal-actions">
                 <button type="button" class="admin-cancel-btn" id="cancelProduct">

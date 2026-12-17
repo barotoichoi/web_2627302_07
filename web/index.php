@@ -7,6 +7,16 @@ if (trim((string)ob_get_contents()) === '') {
     ob_end_flush();
 }
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/api/cart.php';
+
+$cartSyncUser = current_user();
+$cartSyncUserId = ($cartSyncUser && !is_admin())
+    ? (int)($cartSyncUser['user_id'] ?? $cartSyncUser['id'] ?? 0)
+    : 0;
+$serverCartItems = $cartSyncUserId > 0
+    ? getCustomerCartItems($conn, $cartSyncUserId)
+    : [];
+
 $page = $_GET['page'] ?? 'home';
 
 $allowedPages = [
@@ -64,7 +74,8 @@ if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập 
     <script src="js/payment-flow.js"></script>
 </head>
 
-<body>
+<body data-cart-user-id="<?= $cartSyncUserId ?>"
+      data-server-cart="<?= htmlspecialchars(json_encode($serverCartItems, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>">
 
     <!-- HEADER CHUNG -->
     <?php include 'includes/header.php'; ?>

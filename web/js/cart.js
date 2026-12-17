@@ -19,7 +19,11 @@
     }
 
     function saveCart(cart) {
-        localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        if (window.UniCartSync && typeof window.UniCartSync.saveAndSyncCart === "function") {
+            window.UniCartSync.saveAndSyncCart(cart);
+        } else {
+            localStorage.setItem(CART_KEY, JSON.stringify(cart));
+        }
     }
 
     function formatPrice(price) {
@@ -157,9 +161,12 @@
         }
     });
 
-    // Cập nhật khi giỏ hàng thay đổi ở tab khác
+    // Cập nhật khi giỏ hàng thay đổi ở tab khác hoặc vừa gộp từ SQL
     window.addEventListener("storage", function (event) {
         if (event.key === CART_KEY) renderCart();
+    });
+    window.addEventListener("uniCartSynced", function () {
+        renderCart();
     });
 
     renderCart();

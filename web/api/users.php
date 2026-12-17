@@ -12,6 +12,7 @@ if (trim((string)ob_get_contents()) === '') {
 $conn->exec("USE `$dbname`");
 
 require_once __DIR__ . '/../database/user_data_sync.php';
+require_once __DIR__ . '/../database/cart_data_sync.php';
 
 /**
  * Truy vấn toàn bộ danh sách user từ database
@@ -839,8 +840,9 @@ if ($scriptFile !== false && $currentFile !== false && strcasecmp($scriptFile, $
                 respond(false, 'User not found.', [], 404);
             }
 
-            // Tự động đồng bộ danh sách user sau khi xóa ra file data_users.txt
+            // Tự động đồng bộ danh sách user (và giỏ hàng bị xóa theo CASCADE nếu có) ra file .txt
             exportUsersFromDatabaseToTxt($conn);
+            exportAllCartsDataToTxt($conn);
 
             respond(true, 'User deleted successfully.');
         }

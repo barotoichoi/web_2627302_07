@@ -844,6 +844,14 @@
   margin-top: 24px;
 }
 
+.admin-input-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #64748b;
+  word-break: break-all;
+}
+
 /* ================= ORDERS & PROMOTIONS EXTENSIONS ================= */
 
 .admin-toolbar-filters {

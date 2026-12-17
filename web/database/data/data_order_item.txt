@@ -1,0 +1,35 @@
+# ==============================================================================
+# UniStationery - Order Item Data (data_order_item.txt)
+# Format: order_item_id | order_id | product_id | product_name | unit_price | quantity
+# Tự động đồng bộ 2 chiều giữa Database (bảng order_item) và file .txt
+# ==============================================================================
+
+4 | 3 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+5 | 3 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 2
+6 | 4 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+7 | 4 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 2
+8 | 5 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+9 | 5 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+10 | 6 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+11 | 6 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+12 | 7 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+13 | 7 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+14 | 8 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+15 | 8 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+16 | 9 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+17 | 9 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+18 | 10 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+19 | 10 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+20 | 11 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+21 | 11 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+22 | 12 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+23 | 12 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+24 | 12 | 3 | 0.5mm Mechanical Drafting Pencil | 88000.00 | 1
+25 | 13 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+26 | 13 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+27 | 13 | 3 | 0.5mm Mechanical Drafting Pencil | 88000.00 | 1
+28 | 14 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+29 | 14 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+30 | 15 | 1 | 0.7mm Retractable Blue Ballpoint Pen | 38000.00 | 1
+31 | 15 | 2 | Hexagonal 2B Wooden Pencil | 30000.00 | 1
+32 | 15 | 5 | Dry-Erase Bullet Tip Whiteboard Marker | 60000.00 | 1

@@ -153,8 +153,10 @@ try {
     require_once __DIR__ . '/user_data_sync.php';
     require_once __DIR__ . '/product_data_sync.php';
     require_once __DIR__ . '/promotion_data_sync.php';
+    require_once __DIR__ . '/cart_data_sync.php';
+    require_once __DIR__ . '/order_data_sync.php';
 
-    // 6. Process schema first, sync users, products & promotions from TXT, then process remaining seed data
+    // 6. Process schema first, sync TXT data in FK order, then process remaining seed data
     foreach ($directories as $directory) {
 
         if (!is_dir($directory)) {
@@ -166,6 +168,10 @@ try {
             syncUsersFromTxtToDatabase($conn);
             syncProductsFromTxtToDatabase($conn);
             syncPromotionsFromTxtToDatabase($conn);
+            syncCartsFromTxtToDatabase($conn);
+            syncCartItemsFromTxtToDatabase($conn);
+            syncOrdersFromTxtToDatabase($conn);
+            syncOrderItemsFromTxtToDatabase($conn);
         }
 
         $files = glob($directory . '/*.sql') ?: [];
@@ -183,6 +189,18 @@ try {
                 continue;
             }
             if ($relativePath === 'data/data_promotion.sql' && is_file(getPromotionsTxtFilePath())) {
+                continue;
+            }
+            if ($relativePath === 'data/data_cart.sql' && is_file(getCartsTxtFilePath())) {
+                continue;
+            }
+            if (in_array($relativePath, ['data/data_cart_item.sql', 'data/data_cart_items.sql'], true) && is_file(getCartItemsTxtFilePath())) {
+                continue;
+            }
+            if (in_array($relativePath, ['data/data_orders.sql', 'data/data_order.sql'], true) && is_file(getOrdersTxtFilePath())) {
+                continue;
+            }
+            if (in_array($relativePath, ['data/data_order_item.sql', 'data/data_order_items.sql'], true) && is_file(getOrderItemsTxtFilePath())) {
                 continue;
             }
 
@@ -245,6 +263,10 @@ try {
         syncUsersFromTxtToDatabase($conn);
         syncProductsFromTxtToDatabase($conn);
         syncPromotionsFromTxtToDatabase($conn);
+        syncCartsFromTxtToDatabase($conn);
+        syncCartItemsFromTxtToDatabase($conn);
+        syncOrdersFromTxtToDatabase($conn);
+        syncOrderItemsFromTxtToDatabase($conn);
     }
 
 } finally {
