@@ -135,8 +135,10 @@ if ($cartScriptFile !== false && $cartCurrentFile !== false && strcasecmp($cartS
     }
 
     try {
-        // GET: Lấy toàn bộ giỏ hàng từ SQL
+        // GET: Đồng bộ file .txt -> SQL trước rồi lấy toàn bộ giỏ hàng từ SQL
         if ($method === 'GET') {
+            syncCartsFromTxtToDatabase($conn);
+            syncCartItemsFromTxtToDatabase($conn);
             respondCart(true, 'Cart loaded.', [
                 'logged_in' => true,
                 'user_id' => $sessionUserId,

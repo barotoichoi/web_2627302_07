@@ -29,6 +29,30 @@ $prefillStreet = $checkoutDefaultAddr['street_address'] ?? '';
 $prefillWard = $checkoutDefaultAddr['ward'] ?? '';
 $prefillDistrict = $checkoutDefaultAddr['district'] ?? '';
 $prefillCity = $checkoutDefaultAddr['city'] ?? '';
+
+$checkoutAvailablePromos = [];
+if (isset($conn)) {
+    try {
+        $todayDate = date('Y-m-d');
+        $promoStmt = $conn->prepare("
+            SELECT promotion_code, promotion_name, discount_type, discount_value, max_discount, min_order_amount
+            FROM promotion
+            WHERE status = 1
+              AND start_date <= :today_start
+              AND end_date >= :today_end
+              AND (usage_limit IS NULL OR used_count < usage_limit)
+            ORDER BY discount_value DESC, promotion_id ASC
+            LIMIT 4
+        ");
+        $promoStmt->execute([
+            ':today_start' => $todayDate,
+            ':today_end' => $todayDate
+        ]);
+        $checkoutAvailablePromos = $promoStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    } catch (PDOException $e) {
+        $checkoutAvailablePromos = [];
+    }
+}
 ?>
 
 <div class="checkout-page"
@@ -272,6 +296,76 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
 
                     <div class="checkout-summary-divider"></div>
 
+                    <!-- PROMOTION CODE -->
+                    <div class="checkout-promo" id="checkoutPromo">
+                        <div class="checkout-promo-header">
+                            <label for="promoCodeInput" class="checkout-promo-label">
+                                <span class="checkout-promo-icon">
+                                    <i class="bi bi-ticket-perforated-fill"></i>
+                                </span>
+                                <span>Promotion Code</span>
+                            </label>
+                            <span class="checkout-promo-badge">Voucher</span>
+                        </div>
+
+                        <div class="checkout-promo-form" id="promoFormRow">
+                            <div class="checkout-promo-input-group" id="promoInputGroup">
+                                <i class="bi bi-tag checkout-promo-field-icon"></i>
+                                <input type="text"
+                                       id="promoCodeInput"
+                                       class="checkout-promo-input"
+                                       placeholder="Nhập mã giảm giá..."
+                                       autocomplete="off"
+                                       spellcheck="false"
+                                       maxlength="50">
+                                <button type="button" id="applyPromoBtn" class="checkout-promo-apply">
+                                    Apply
+                                </button>
+                            </div>
+
+                            <?php if (!empty($checkoutAvailablePromos)): ?>
+                                <div class="checkout-promo-QuickList" id="promoQuickList">
+                                    <?php foreach ($checkoutAvailablePromos as $avPromo):
+                                        $pCode = (string)$avPromo['promotion_code'];
+                                        $pShort = $avPromo['discount_type'] === 'percent'
+                                            ? '-' . rtrim(rtrim(number_format((float)$avPromo['discount_value'], 2, '.', ''), '0'), '.') . '%'
+                                            : '-' . number_format((float)$avPromo['discount_value'] / 1000, 0) . 'K';
+                                    ?>
+                                        <button type="button"
+                                                class="checkout-promo-chip"
+                                                data-promo-code="<?= htmlspecialchars($pCode) ?>"
+                                                title="<?= htmlspecialchars($avPromo['promotion_name'] ?? $pCode) ?>">
+                                            <i class="bi bi-lightning-charge-fill"></i>
+                                            <strong><?= htmlspecialchars($pCode) ?></strong>
+                                            <span><?= htmlspecialchars($pShort) ?></span>
+                                        </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="checkout-promo-applied" id="promoAppliedBox" hidden>
+                            <div class="checkout-promo-applied-info">
+                                <span class="checkout-promo-applied-icon">
+                                    <i class="bi bi-patch-check-fill"></i>
+                                </span>
+                                <div class="checkout-promo-applied-text">
+                                    <div class="checkout-promo-code-pill">
+                                        <strong id="promoAppliedCode"></strong>
+                                    </div>
+                                    <small id="promoAppliedName"></small>
+                                </div>
+                            </div>
+                            <button type="button" id="removePromoBtn" class="checkout-promo-remove" title="Gỡ mã khuyến mãi" aria-label="Remove promotion code">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+
+                        <div class="checkout-promo-message" id="promoMessage" hidden></div>
+                    </div>
+
+                    <div class="checkout-summary-divider"></div>
+
                     <div class="checkout-summary-row">
                         <span>Subtotal</span>
                         <strong id="checkoutSubtotal">0 VNĐ</strong>
@@ -280,6 +374,11 @@ $prefillCity = $checkoutDefaultAddr['city'] ?? '';
                     <div class="checkout-summary-row">
                         <span>Shipping</span>
                         <strong id="checkoutShipping">0 VNĐ</strong>
+                    </div>
+
+                    <div class="checkout-summary-row checkout-discount-row" id="checkoutDiscountRow" hidden>
+                        <span>Discount <small id="checkoutDiscountCode"></small></span>
+                        <strong id="checkoutDiscount">-0 VNĐ</strong>
                     </div>
 
                     <div class="checkout-summary-divider"></div>

@@ -64,14 +64,22 @@ if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập 
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
+    <?php
+    $styleVer = @filemtime(__DIR__ . '/css/style.css') ?: 1;
+    $pageCssVer = @filemtime(__DIR__ . "/css/$pageCss.css") ?: 1;
+    $flowJsVer = @filemtime(__DIR__ . '/js/payment-flow.js') ?: 1;
+    $scriptJsVer = @filemtime(__DIR__ . '/js/script.js') ?: 1;
+    $pageJsVer = file_exists(__DIR__ . "/js/$page.js") ? (@filemtime(__DIR__ . "/js/$page.js") ?: 1) : 1;
+    ?>
+
     <!-- CSS chung -->
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=<?= $styleVer ?>">
 
     <!-- CSS riêng từng page -->
-    <link rel="stylesheet" href="css/<?php echo htmlspecialchars($pageCss); ?>.css">
+    <link rel="stylesheet" href="css/<?php echo htmlspecialchars($pageCss); ?>.css?v=<?= $pageCssVer ?>">
 
     <!-- Payment flow state helpers -->
-    <script src="js/payment-flow.js"></script>
+    <script src="js/payment-flow.js?v=<?= $flowJsVer ?>"></script>
 </head>
 
 <body data-cart-user-id="<?= $cartSyncUserId ?>"
@@ -87,11 +95,11 @@ if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập 
     
     <!-- JS chung -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="js/script.js"></script>
+    <script src="js/script.js?v=<?= $scriptJsVer ?>"></script>
 
     <!-- JS riêng từng page -->
     <?php if (file_exists(__DIR__ . "/js/$page.js")): ?>
-        <script src="js/<?php echo htmlspecialchars($page); ?>.js"></script>
+        <script src="js/<?php echo htmlspecialchars($page); ?>.js?v=<?= $pageJsVer ?>"></script>
     <?php endif; ?>
 
 </body>

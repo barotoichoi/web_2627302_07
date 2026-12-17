@@ -149,7 +149,13 @@ document.addEventListener("DOMContentLoaded", function () {
                     finalOrderNumber = apiResult.order_number;
                 }
 
-                const totals = flow.calculateTotals(pendingOrder.items, pendingOrder.delivery);
+                const totals = flow.calculateTotals(pendingOrder.items, pendingOrder.delivery, pendingOrder.promotion || null);
+                const serverDiscount = apiResult && typeof apiResult.discount_amount !== "undefined"
+                    ? Number(apiResult.discount_amount) || 0
+                    : totals.discount;
+                const serverTotal = apiResult && typeof apiResult.total_amount !== "undefined"
+                    ? Number(apiResult.total_amount) || 0
+                    : totals.total;
                 const confirmedOrder = {
                     orderId: finalOrderNumber,
                     id: finalOrderNumber,
@@ -161,9 +167,12 @@ document.addEventListener("DOMContentLoaded", function () {
                     payment: "bank",
                     paymentStatus: "paid",
                     items: pendingOrder.items,
+                    promotion: pendingOrder.promotion || null,
+                    promotionCode: (apiResult && apiResult.promotion_code) || pendingOrder.promotionCode || "",
                     subtotal: totals.subtotal,
                     shipping: totals.shipping,
-                    total: totals.total,
+                    discount: serverDiscount,
+                    total: serverTotal,
                     status: "Shipped",
                     createdAt: new Date().toISOString()
                 };

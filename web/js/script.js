@@ -1,10 +1,12 @@
 (function () {
     const CART_KEY = "uniStationeryCart";
     const CART_OWNER_KEY = "uniStationeryCartOwner";
+    const CART_DIRTY_KEY = "uniStationeryCartDirty";
     const CART_API_URL = "api/cart.php";
 
     const bodyEl = document.body;
     const currentUserId = Number(bodyEl?.dataset?.cartUserId || 0);
+    let syncSeq = 0;
 
     function readLocalCart() {
         try {
@@ -29,11 +31,41 @@
         localStorage.setItem(CART_KEY, JSON.stringify(list));
     }
 
-    async function syncServer(items) {
+    function notifyCartSynced(items) {
+        window.dispatchEvent(new CustomEvent("uniCartSynced", { detail: { items: items } }));
+    }
+
+    // Lấy giỏ hàng mới nhất từ SQL và ghi đè cache localStorage
+    async function fetchServerCart() {
         if (currentUserId <= 0) return null;
         try {
             const res = await fetch(CART_API_URL, {
+                method: "GET",
+                cache: "no-store",
+                headers: { "Accept": "application/json" }
+            });
+            const data = await res.json();
+            if (data && data.success && data.logged_in && Array.isArray(data.items)) {
+                // Không ghi đè nếu đang có thay đổi chưa kịp đẩy lên server
+                if (localStorage.getItem(CART_DIRTY_KEY) === "1") return null;
+                writeLocalCart(data.items);
+                notifyCartSynced(data.items);
+                return data.items;
+            }
+        } catch (err) {
+            console.error("Cart fetch error:", err);
+        }
+        return null;
+    }
+
+    async function syncServer(items) {
+        if (currentUserId <= 0) return null;
+        localStorage.setItem(CART_DIRTY_KEY, "1");
+        const requestSeq = ++syncSeq;
+        try {
+            const res = await fetch(CART_API_URL, {
                 method: "PUT",
+                keepalive: true, // vẫn gửi xong dù người dùng chuyển trang ngay (vd: bấm Checkout)
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     action: "sync",
@@ -41,7 +73,12 @@
                 })
             });
             const data = await res.json();
-            return data && data.success ? data : null;
+            if (data && data.success) {
+                // Chỉ đánh dấu "đã lưu" khi đây là lần đồng bộ mới nhất
+                if (requestSeq === syncSeq) localStorage.removeItem(CART_DIRTY_KEY);
+                return data;
+            }
+            return null;
         } catch (err) {
             console.error("Cart sync error:", err);
             return null;
@@ -49,9 +86,10 @@
     }
 
     async function clearServerOnly() {
+        localStorage.removeItem(CART_DIRTY_KEY);
         if (currentUserId <= 0) return;
         try {
-            await fetch(CART_API_URL, { method: "DELETE" });
+            await fetch(CART_API_URL, { method: "DELETE", keepalive: true });
         } catch (err) {
             console.error("Cart clear error:", err);
         }
@@ -97,6 +135,7 @@
 
                 writeLocalCart([...mergedMap.values()]);
                 localStorage.setItem(CART_OWNER_KEY, targetOwner);
+                localStorage.removeItem(CART_DIRTY_KEY);
 
                 fetch(CART_API_URL, {
                     method: "POST",
@@ -110,12 +149,21 @@
                     .then(data => {
                         if (data && data.success && Array.isArray(data.items)) {
                             writeLocalCart(data.items);
-                            window.dispatchEvent(new CustomEvent("uniCartSynced", { detail: { items: data.items } }));
+                            notifyCartSynced(data.items);
                         }
                     })
                     .catch(err => console.error("Cart merge error:", err));
+            } else if (prevOwner === targetOwner && localStorage.getItem(CART_DIRTY_KEY) === "1") {
+                // Cùng tài khoản nhưng lần sửa giỏ trước chưa kịp lưu lên SQL -> đẩy lại, không ghi đè
+                syncServer(localCart).then(data => {
+                    if (data && Array.isArray(data.items)) {
+                        writeLocalCart(data.items);
+                        notifyCartSynced(data.items);
+                    }
+                });
             } else {
                 // Đã đăng nhập sẵn hoặc đổi tài khoản -> lấy dữ liệu chuẩn từ SQL làm nguồn chính
+                localStorage.removeItem(CART_DIRTY_KEY);
                 writeLocalCart(serverCart);
                 localStorage.setItem(CART_OWNER_KEY, targetOwner);
             }
@@ -124,9 +172,18 @@
             if (prevOwner.startsWith("user:")) {
                 localStorage.removeItem(CART_KEY);
             }
+            localStorage.removeItem(CART_DIRTY_KEY);
             localStorage.setItem(CART_OWNER_KEY, "guest");
         }
     })();
+
+    // Khi quay lại trang bằng nút Back/Forward (trang lấy từ bfcache, PHP không chạy lại)
+    // -> tải lại giỏ hàng từ SQL để luôn hiển thị dữ liệu mới nhất
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted && currentUserId > 0) {
+            fetchServerCart();
+        }
+    });
 
     function saveAndSyncCart(items) {
         const normalized = Array.isArray(items) ? items : [];
@@ -164,6 +221,7 @@
         getCart: readLocalCart,
         saveAndSyncCart,
         syncServer,
+        fetchServerCart,
         addProductToCart,
         clearServerOnly
     };

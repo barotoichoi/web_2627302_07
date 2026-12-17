@@ -149,7 +149,7 @@
         return history.length > 0 ? history[history.length - 1] : null;
     }
 
-    function calculateTotals(items, delivery) {
+    function calculateTotals(items, delivery, promotion) {
         const list = Array.isArray(items) ? items : [];
         const subtotal = list.reduce(function (sum, item) {
             const price = Math.max(0, Number(item && item.price) || 0);
@@ -157,11 +157,36 @@
             return sum + price * qty;
         }, 0);
         const shipping = delivery === "express" ? 50000 : 0;
+        const discount = calculatePromoDiscount(promotion, subtotal);
         return {
             subtotal: subtotal,
             shipping: shipping,
-            total: subtotal + shipping
+            discount: discount,
+            total: Math.max(0, subtotal + shipping - discount)
         };
+    }
+
+    /**
+     * Tính số tiền giảm (phía client, chỉ để hiển thị) theo cùng quy tắc với server.
+     * Server luôn kiểm tra lại khi tạo đơn.
+     */
+    function calculatePromoDiscount(promotion, subtotal) {
+        if (!promotion || typeof promotion !== "object" || !promotion.promotion_code) return 0;
+        const sub = Math.max(0, Number(subtotal) || 0);
+        if (sub < (Number(promotion.min_order_amount) || 0)) return 0;
+
+        const value = Number(promotion.discount_value) || 0;
+        let discount;
+        if (promotion.discount_type === "percent") {
+            discount = sub * value / 100;
+            const maxDiscount = Number(promotion.max_discount);
+            if (promotion.max_discount !== null && promotion.max_discount !== undefined && maxDiscount > 0) {
+                discount = Math.min(discount, maxDiscount);
+            }
+        } else {
+            discount = value;
+        }
+        return Math.round(Math.max(0, Math.min(discount, sub)) * 100) / 100;
     }
 
     function getEffectivePendingOrder() {
@@ -170,7 +195,8 @@
 
         if (cart.length > 0) {
             const delivery = pending && pending.delivery === "express" ? "express" : "standard";
-            const totals = calculateTotals(cart, delivery);
+            const promotion = (pending && pending.promotion) || null;
+            const totals = calculateTotals(cart, delivery, promotion);
             const merged = {
                 orderNumber: (pending && (pending.orderNumber || pending.orderId || pending.id)) || generateOrderNumber(),
                 customer: (pending && pending.customer) || { name: "", email: "", phone: "" },
@@ -179,8 +205,11 @@
                 delivery: delivery,
                 payment: "bank",
                 items: cart,
+                promotion: totals.discount > 0 ? promotion : null,
+                promotionCode: totals.discount > 0 && promotion ? promotion.promotion_code : "",
                 subtotal: totals.subtotal,
                 shipping: totals.shipping,
+                discount: totals.discount,
                 total: totals.total,
                 createdAt: (pending && pending.createdAt) || new Date().toISOString()
             };
@@ -214,7 +243,10 @@
             subtotal: "paymentSummarySubtotal",
             shippingLabel: "paymentSummaryShippingLabel",
             shipping: "paymentSummaryShipping",
-            total: "paymentSummaryTotal"
+            total: "paymentSummaryTotal",
+            discountRow: "paymentSummaryDiscountRow",
+            discount: "paymentSummaryDiscount",
+            discountCode: "paymentSummaryDiscountCode"
         }, elementIds || {});
 
         const itemsEl = document.getElementById(ids.items);
@@ -222,8 +254,12 @@
         const shippingLabelEl = document.getElementById(ids.shippingLabel);
         const shippingEl = document.getElementById(ids.shipping);
         const totalEl = document.getElementById(ids.total);
+        const discountRowEl = document.getElementById(ids.discountRow);
+        const discountEl = document.getElementById(ids.discount);
+        const discountCodeEl = document.getElementById(ids.discountCode);
 
         if (!itemsEl) return;
+        if (discountRowEl) discountRowEl.hidden = true;
 
         const items = orderData && Array.isArray(orderData.items) ? orderData.items : [];
         const delivery = orderData && orderData.delivery === "express" ? "express" : "standard";
@@ -241,10 +277,20 @@
             return;
         }
 
-        const calculated = calculateTotals(items, delivery);
+        const calculated = calculateTotals(items, delivery, orderData.promotion || null);
         const subtotal = typeof orderData.subtotal === "number" ? orderData.subtotal : calculated.subtotal;
         const shipping = typeof orderData.shipping === "number" ? orderData.shipping : calculated.shipping;
-        const total = typeof orderData.total === "number" ? orderData.total : subtotal + shipping;
+        const discount = typeof orderData.discount === "number" ? orderData.discount : calculated.discount;
+        const total = typeof orderData.total === "number" ? orderData.total : Math.max(0, subtotal + shipping - discount);
+
+        if (discountRowEl && discount > 0) {
+            discountRowEl.hidden = false;
+            if (discountEl) discountEl.textContent = "-" + formatVND(discount);
+            if (discountCodeEl) {
+                const code = orderData.promotionCode || (orderData.promotion && orderData.promotion.promotion_code) || "";
+                discountCodeEl.textContent = code ? "(" + code + ")" : "";
+            }
+        }
 
         itemsEl.innerHTML = items.map(function (item) {
             const name = escapeHTML((item && item.name) || "Stationery Product");
@@ -289,6 +335,7 @@
                 delivery_method: (orderDraft && orderDraft.delivery) === "express" ? "express" : "standard",
                 payment_method: paymentMethod,
                 payment_status: paymentStatus,
+                promotion_code: (orderDraft && (orderDraft.promotionCode || (orderDraft.promotion && orderDraft.promotion.promotion_code))) || "",
                 items: items
             })
         });
@@ -330,6 +377,7 @@
         saveConfirmedOrder: saveConfirmedOrder,
         getConfirmedOrder: getConfirmedOrder,
         calculateTotals: calculateTotals,
+        calculatePromoDiscount: calculatePromoDiscount,
         getEffectivePendingOrder: getEffectivePendingOrder,
         getShippingLabel: getShippingLabel,
         getDeliveryBannerText: getDeliveryBannerText,

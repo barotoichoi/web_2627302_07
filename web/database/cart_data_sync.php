@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/product_data_sync.php';
+
 /**
  * UniStationery - Bộ đồng bộ 2 chiều dữ liệu giỏ hàng & chi tiết giỏ hàng
  * giữa MySQL (bảng cart, cart_item) và 2 file văn bản:
@@ -290,9 +292,6 @@ function syncCartsFromTxtToDatabase(PDO $conn, ?string $filePath = null): array
     }
 
     $txtItems = parseCartsTxtFile($targetFile);
-    if (empty($txtItems)) {
-        return ['inserted' => 0, 'updated' => 0, 'skipped' => 0];
-    }
 
     $validCustomers = [];
     try {
@@ -332,10 +331,17 @@ function syncCartsFromTxtToDatabase(PDO $conn, ?string $filePath = null): array
     $updStmt = $conn->prepare("
         UPDATE cart
         SET
+            cart_id = :new_cart_id,
             customer_id = :customer_id,
             created_at = :created_at,
             updated_at = :updated_at
-        WHERE cart_id = :cart_id
+        WHERE cart_id = :old_cart_id
+    ");
+
+    $moveCartIdStmt = $conn->prepare("
+        UPDATE cart
+        SET cart_id = :new_id
+        WHERE cart_id = :old_id
     ");
 
     $inserted = 0;
@@ -343,6 +349,7 @@ function syncCartsFromTxtToDatabase(PDO $conn, ?string $filePath = null): array
     $skipped = 0;
     $needRewriteIds = false;
     $seenCustomersInTxt = [];
+    $keptCartIds = [];
 
     foreach ($txtItems as $item) {
         $cid = (int)$item['customer_id'];
@@ -361,31 +368,56 @@ function syncCartsFromTxtToDatabase(PDO $conn, ?string $filePath = null): array
 
         if ($matchedRow !== null) {
             $matchedId = (int)$matchedRow['cart_id'];
+            $targetId = $item['cart_id'] > 0 ? (int)$item['cart_id'] : $matchedId;
+            $sameId = $matchedId === $targetId;
 
-            $isSame = (int)$matchedRow['customer_id'] === $cid
+            $isSame = $sameId
+                && (int)$matchedRow['customer_id'] === $cid
                 && trim((string)$matchedRow['created_at']) === $item['created_at']
                 && trim((string)$matchedRow['updated_at']) === $item['updated_at'];
 
             if ($isSame) {
+                $keptCartIds[$matchedId] = true;
                 $skipped++;
                 continue;
             }
 
+            if (!$sameId && isset($existingById[$targetId])) {
+                $occupant = $existingById[$targetId];
+                $tempId = max(array_keys($existingById)) + 1;
+                $moveCartIdStmt->execute([
+                    ':new_id' => $tempId,
+                    ':old_id' => $targetId
+                ]);
+                unset($existingById[$targetId]);
+                $occupant['cart_id'] = $tempId;
+                $existingById[$tempId] = $occupant;
+                $occCid = (int)$occupant['customer_id'];
+                if (isset($existingByCustomer[$occCid]) && (int)$existingByCustomer[$occCid]['cart_id'] === $targetId) {
+                    $existingByCustomer[$occCid] = $occupant;
+                }
+            }
+
             $oldCid = (int)$matchedRow['customer_id'];
             $updStmt->execute([
+                ':new_cart_id' => $targetId,
                 ':customer_id' => $cid,
                 ':created_at' => $item['created_at'],
                 ':updated_at' => $item['updated_at'],
-                ':cart_id' => $matchedId
+                ':old_cart_id' => $matchedId
             ]);
 
+            if (!$sameId) {
+                unset($existingById[$matchedId]);
+            }
             if (isset($existingByCustomer[$oldCid])) {
                 unset($existingByCustomer[$oldCid]);
             }
 
-            $updatedRow = array_merge($item, ['cart_id' => $matchedId]);
-            $existingById[$matchedId] = $updatedRow;
+            $updatedRow = array_merge($item, ['cart_id' => $targetId]);
+            $existingById[$targetId] = $updatedRow;
             $existingByCustomer[$cid] = $updatedRow;
+            $keptCartIds[$targetId] = true;
             $updated++;
             continue;
         }
@@ -411,7 +443,19 @@ function syncCartsFromTxtToDatabase(PDO $conn, ?string $filePath = null): array
         $newRow = array_merge($item, ['cart_id' => $newId]);
         $existingById[$newId] = $newRow;
         $existingByCustomer[$cid] = $newRow;
+        $keptCartIds[$newId] = true;
         $inserted++;
+    }
+
+    // Đồng bộ chiều xóa: nếu người dùng xóa giỏ hàng khỏi data_cart.txt thì xóa giỏ tương ứng trong SQL
+    $deleted = 0;
+    foreach ($dbRows as $dbRow) {
+        $dbCartId = (int)$dbRow['cart_id'];
+        if (!isset($keptCartIds[$dbCartId])) {
+            $delCartStmt = $conn->prepare("DELETE FROM cart WHERE cart_id = :id");
+            $delCartStmt->execute([':id' => $dbCartId]);
+            $deleted++;
+        }
     }
 
     if ($needRewriteIds) {
@@ -421,6 +465,7 @@ function syncCartsFromTxtToDatabase(PDO $conn, ?string $filePath = null): array
     return [
         'inserted' => $inserted,
         'updated' => $updated,
+        'deleted' => $deleted,
         'skipped' => $skipped
     ];
 }
@@ -440,18 +485,44 @@ function syncCartItemsFromTxtToDatabase(PDO $conn, ?string $filePath = null): ar
     }
 
     $txtItems = parseCartItemsTxtFile($targetFile);
-    if (empty($txtItems)) {
-        return ['inserted' => 0, 'updated' => 0, 'skipped' => 0];
-    }
 
     $validCarts = [];
-    foreach ($conn->query("SELECT cart_id FROM cart")->fetchAll(PDO::FETCH_COLUMN) as $cartId) {
-        $validCarts[(int)$cartId] = true;
+    $dbCartByCustomer = [];
+    foreach ($conn->query("SELECT cart_id, customer_id FROM cart")->fetchAll(PDO::FETCH_ASSOC) as $cRow) {
+        $cid = (int)$cRow['cart_id'];
+        $validCarts[$cid] = true;
+        $dbCartByCustomer[(int)$cRow['customer_id']] = $cid;
+    }
+
+    // Ánh xạ dự phòng txt cart_id -> customer_id -> DB cart_id nếu ID giỏ hàng bị lệch
+    $txtCartToDbCart = [];
+    foreach (parseCartsTxtFile(getCartsTxtFilePath()) as $tc) {
+        $tcId = (int)$tc['cart_id'];
+        $custId = (int)$tc['customer_id'];
+        if ($tcId > 0 && isset($dbCartByCustomer[$custId])) {
+            $txtCartToDbCart[$tcId] = $dbCartByCustomer[$custId];
+        }
     }
 
     $validProducts = [];
-    foreach ($conn->query("SELECT product_id FROM product")->fetchAll(PDO::FETCH_COLUMN) as $prodId) {
-        $validProducts[(int)$prodId] = true;
+    $dbProductByName = [];
+    foreach ($conn->query("SELECT product_id, name FROM product")->fetchAll(PDO::FETCH_ASSOC) as $pRow) {
+        $pid = (int)$pRow['product_id'];
+        $validProducts[$pid] = true;
+        $nk = normalizeProductNameKey((string)$pRow['name']);
+        if ($nk !== '' && !isset($dbProductByName[$nk])) {
+            $dbProductByName[$nk] = $pid;
+        }
+    }
+
+    // Ánh xạ dự phòng txt product_id -> tên sản phẩm trong data_products.txt -> DB product_id
+    $txtProductToDbProduct = [];
+    foreach (parseProductsTxtFile(getProductsTxtFilePath()) as $tp) {
+        $tpId = (int)$tp['product_id'];
+        $nk = normalizeProductNameKey((string)$tp['name']);
+        if ($tpId > 0 && $nk !== '' && isset($dbProductByName[$nk])) {
+            $txtProductToDbProduct[$tpId] = $dbProductByName[$nk];
+        }
     }
 
     $stmt = $conn->query("
@@ -493,12 +564,24 @@ function syncCartItemsFromTxtToDatabase(PDO $conn, ?string $filePath = null): ar
     $inserted = 0;
     $updated = 0;
     $skipped = 0;
+    $deleted = 0;
     $needRewriteIds = false;
     $seenPairsInTxt = [];
+    $keptItemIds = [];
 
     foreach ($txtItems as $item) {
         $cartId = (int)$item['cart_id'];
+        if (!isset($validCarts[$cartId]) && isset($txtCartToDbCart[$cartId])) {
+            $cartId = $txtCartToDbCart[$cartId];
+            $needRewriteIds = true;
+        }
+
         $productId = (int)$item['product_id'];
+        if (!isset($validProducts[$productId]) && isset($txtProductToDbProduct[$productId])) {
+            $productId = $txtProductToDbProduct[$productId];
+            $needRewriteIds = true;
+        }
+
         $pairKey = $cartId . '::' . $productId;
 
         if (!isset($validCarts[$cartId]) || !isset($validProducts[$productId]) || isset($seenPairsInTxt[$pairKey])) {
@@ -516,6 +599,7 @@ function syncCartItemsFromTxtToDatabase(PDO $conn, ?string $filePath = null): ar
 
         if ($matchedRow !== null) {
             $matchedId = (int)$matchedRow['cart_item_id'];
+            $keptItemIds[$matchedId] = true;
 
             $isSame = (int)$matchedRow['cart_id'] === $cartId
                 && (int)$matchedRow['product_id'] === $productId
@@ -538,7 +622,12 @@ function syncCartItemsFromTxtToDatabase(PDO $conn, ?string $filePath = null): ar
                 unset($existingByPair[$oldPairKey]);
             }
 
-            $updatedRow = array_merge($item, ['cart_item_id' => $matchedId]);
+            $updatedRow = [
+                'cart_item_id' => $matchedId,
+                'cart_id' => $cartId,
+                'product_id' => $productId,
+                'quantity' => $item['quantity']
+            ];
             $existingById[$matchedId] = $updatedRow;
             $existingByPair[$pairKey] = $updatedRow;
             $updated++;
@@ -563,10 +652,26 @@ function syncCartItemsFromTxtToDatabase(PDO $conn, ?string $filePath = null): ar
             $needRewriteIds = true;
         }
 
-        $newRow = array_merge($item, ['cart_item_id' => $newId]);
+        $newRow = [
+            'cart_item_id' => $newId,
+            'cart_id' => $cartId,
+            'product_id' => $productId,
+            'quantity' => $item['quantity']
+        ];
         $existingById[$newId] = $newRow;
         $existingByPair[$pairKey] = $newRow;
+        $keptItemIds[$newId] = true;
         $inserted++;
+    }
+
+    // Đồng bộ chiều xóa: nếu người dùng xóa dòng khỏi data_cart_item.txt thì xóa dòng tương ứng trong SQL
+    foreach ($dbRows as $dbRow) {
+        $dbItemId = (int)$dbRow['cart_item_id'];
+        if (!isset($keptItemIds[$dbItemId])) {
+            $delStmt = $conn->prepare("DELETE FROM cart_item WHERE cart_item_id = :id");
+            $delStmt->execute([':id' => $dbItemId]);
+            $deleted++;
+        }
     }
 
     if ($needRewriteIds) {
@@ -576,6 +681,7 @@ function syncCartItemsFromTxtToDatabase(PDO $conn, ?string $filePath = null): ar
     return [
         'inserted' => $inserted,
         'updated' => $updated,
+        'deleted' => $deleted,
         'skipped' => $skipped
     ];
 }
