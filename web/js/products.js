@@ -243,7 +243,11 @@
       });
     }
 
-    localStorage.setItem("uniStationeryCart", JSON.stringify(cart));
+    if (window.UniCartSync && typeof window.UniCartSync.saveAndSyncCart === "function") {
+      window.UniCartSync.saveAndSyncCart(cart);
+    } else {
+      localStorage.setItem("uniStationeryCart", JSON.stringify(cart));
+    }
 
     const toast = document.getElementById("catalogToast");
     toast.classList.add("show");

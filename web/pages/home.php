@@ -174,8 +174,12 @@ $homeCategories = [
                   type="button"
                   class="add-button"
                   data-product-id="<?php echo (int)$row['product_id']; ?>"
+                  data-name="<?php echo htmlspecialchars($row['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                  data-category="<?php echo htmlspecialchars($row['category'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
+                  data-price="<?php echo $price; ?>"
+                  data-image="<?php echo htmlspecialchars($row['image_url'] ?? '', ENT_QUOTES, 'UTF-8'); ?>"
                   <?php echo $stock <= 0 ? 'disabled' : ''; ?>
-                  onclick="addToCart(<?php echo $price; ?>)"
+                  onclick="addToCart(<?php echo $price; ?>, this)"
                 >
                   <i class="bi bi-cart-plus"></i>
                   <?php echo $stock > 0 ? 'Quick Add' : 'Out of Stock'; ?>

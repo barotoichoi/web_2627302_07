@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/users.php';
+require_once __DIR__ . '/cart.php';
 require_once __DIR__ . '/../database/product_data_sync.php';
+require_once __DIR__ . '/../database/order_data_sync.php';
 
 /**
  * Đếm số đơn hàng đang xử lý / đang vận chuyển của user
@@ -339,6 +341,9 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     ]);
                 }
 
+                // Tự động đồng bộ đơn hàng vừa cập nhật ra file data_order.txt
+                exportOrdersFromDatabaseToTxt($conn);
+
                 respondOrders(true, 'Order updated successfully.');
             }
 
@@ -354,6 +359,9 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 if ($del->rowCount() === 0) {
                     respondOrders(false, 'Order not found.', [], 404);
                 }
+
+                // Tự động đồng bộ lại cả data_order.txt và data_order_item.txt sau khi xóa đơn
+                exportAllOrdersDataToTxt($conn);
 
                 respondOrders(true, 'Order deleted successfully.');
             }
@@ -584,10 +592,19 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     }
                 }
 
+                // Sau khi tạo đơn thành công, làm trống giỏ hàng SQL của khách (nếu đã đăng nhập)
+                if ($customerId !== null) {
+                    clearCustomerCartByCustomerId($conn, $customerId);
+                }
+
                 $conn->commit();
 
-                // Đồng bộ số lượng tồn kho mới ra file data_products.txt
+                // Đồng bộ số lượng tồn kho, giỏ hàng và đơn hàng mới ra các file .txt
                 exportProductsFromDatabaseToTxt($conn);
+                exportAllOrdersDataToTxt($conn);
+                if ($customerId !== null) {
+                    exportAllCartsDataToTxt($conn);
+                }
 
                 respondOrders(true, 'Đặt hàng thành công!', [
                     'order_id' => $newOrderId,
@@ -654,6 +671,9 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 $upd->execute([':order_id' => $orderId, ':cid' => $customerId]);
                 $msg = 'Đã hủy đơn hàng.';
             }
+
+            // Tự động đồng bộ trạng thái đơn hàng mới ra file data_order.txt
+            exportOrdersFromDatabaseToTxt($conn);
 
             respondOrders(true, $msg, [
                 'active_count' => getActiveOrderCount($conn, $sessionUserId)

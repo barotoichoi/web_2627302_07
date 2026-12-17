@@ -1,0 +1,19 @@
+# ==============================================================================
+# UniStationery - Order Data (data_order.txt)
+# Format: order_id | order_number | customer_id | promotion_id | discount_amount | order_note | delivery_method | payment_method | shipping_phone | shipping_address | shipping_ward | shipping_district | shipping_city | subtotal | shipping_fee | total_amount | order_status | payment_status | created_at
+# Tự động đồng bộ 2 chiều giữa Database (bảng orders) và file .txt
+# ==============================================================================
+
+3 | UNI-2026-2232 | 1 |  | 0.00 |  | express | bank_transfer | 0912345602 | 2A Nguyễn Xuân Soạn | 15 | Quận 1 | Hồ Chí Minh | 98000.00 | 50000.00 | 148000.00 | delivered | paid | 2026-12-14 23:03:28
+4 | UNI-2026-5866 | 1 |  | 0.00 |  | express | bank_transfer | 0912345602 | 2A Nguyễn Xuân Soạn | 15 | Quận 1 | Hồ Chí Minh | 98000.00 | 50000.00 | 148000.00 | delivered | paid | 2026-12-14 23:03:32
+5 | UNI-2026-7738 | 1 |  | 0.00 |  | standard | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 0.00 | 68000.00 | delivered | paid | 2026-12-14 23:04:18
+6 | UNI-2026-9344 | 1 |  | 0.00 |  | standard | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 0.00 | 68000.00 | delivered | paid | 2026-12-14 23:04:18
+7 | UNI-2026-4786 | 1 |  | 0.00 |  | standard | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 0.00 | 68000.00 | delivered | paid | 2026-12-14 23:05:55
+8 | UNI-2026-7569 | 1 |  | 0.00 |  | standard | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 0.00 | 68000.00 | delivered | paid | 2026-12-14 23:05:55
+9 | UNI-2026-4246 | 1 |  | 0.00 |  | standard | bank_transfer | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 0.00 | 68000.00 | delivered | paid | 2026-12-14 23:58:16
+10 | UNI-2026-8415 | 1 |  | 0.00 |  | express | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 50000.00 | 118000.00 | delivered | paid | 2026-12-14 23:58:32
+11 | UNI-2026-3267 | 1 |  | 0.00 |  | express | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 50000.00 | 118000.00 | delivered | paid | 2026-12-14 23:58:32
+12 | UNI-2026-8836 | 1 |  | 0.00 |  | standard | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 156000.00 | 0.00 | 156000.00 | delivered | paid | 2026-12-14 23:58:47
+13 | UNI-2026-7670 | 1 |  | 0.00 |  | standard | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 156000.00 | 0.00 | 156000.00 | delivered | paid | 2026-12-14 23:58:47
+14 | UNI-2026-6930 | 1 |  | 0.00 |  | standard | cod | 0912345601 | 1A Nguyễn Trãi | Phường Bến Thành | Quận 1 | Hồ Chí Minh | 68000.00 | 0.00 | 68000.00 | delivered | paid | 2026-12-15 00:06:12
+15 | UNI-2026-5696 |  |  | 0.00 |  | standard | cod | 0909090909 | 1A test | test | test | test | 128000.00 | 0.00 | 128000.00 | shipped | paid | 2026-12-17 17:51:54

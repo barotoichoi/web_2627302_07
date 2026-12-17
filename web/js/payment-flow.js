@@ -89,6 +89,9 @@
 
     function clearCart() {
         removeKey(CART_KEY);
+        if (typeof window !== "undefined" && window.UniCartSync && typeof window.UniCartSync.clearServerOnly === "function") {
+            window.UniCartSync.clearServerOnly();
+        }
     }
 
     function getPendingPayment() {
