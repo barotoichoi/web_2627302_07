@@ -667,11 +667,84 @@ function syncOrdersFromTxtToDatabase(PDO $conn, ?string $filePath = null): array
         exportOrdersFromDatabaseToTxt($conn, $targetFile);
     }
 
+    syncCustomerPointsForExistingOrders($conn);
+
     return [
         'inserted' => $inserted,
         'updated' => $updated,
         'skipped' => $skipped
     ];
+}
+
+/**
+ * Tự động cộng điểm tích lũy (1,000 VNĐ = 1 point) cho các đơn hàng hợp lệ của customer
+ * chưa được ghi nhận trong bảng point_transaction (chống cộng trùng theo order_id).
+ */
+function syncCustomerPointsForExistingOrders(PDO $conn): void
+{
+    try {
+        $uncredited = $conn->query("
+            SELECT o.order_id, o.order_number, o.customer_id, o.total_amount
+            FROM `orders` o
+            INNER JOIN customer c ON c.customer_id = o.customer_id
+            WHERE o.customer_id IS NOT NULL
+              AND o.promotion_id IS NULL
+              AND COALESCE(o.discount_amount, 0) <= 0
+              AND o.order_status <> 'cancelled'
+              AND o.total_amount >= 1000
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM point_transaction pt
+                  WHERE pt.customer_id = o.customer_id
+                    AND pt.order_id = o.order_id
+              )
+            ORDER BY o.order_id ASC
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        if (empty($uncredited)) {
+            return;
+        }
+
+        $updCust = $conn->prepare("
+            UPDATE customer
+            SET loyalty_points = loyalty_points + :pts
+            WHERE customer_id = :cid
+        ");
+        $getBal = $conn->prepare("
+            SELECT COALESCE(loyalty_points, 0)
+            FROM customer
+            WHERE customer_id = :cid
+            LIMIT 1
+        ");
+        $insTx = $conn->prepare("
+            INSERT INTO point_transaction (customer_id, order_id, points, balance_after, description)
+            VALUES (:cid, :oid, :pts, :bal, :desc)
+        ");
+
+        foreach ($uncredited as $ord) {
+            $pts = max(0, (int)floor(((float)$ord['total_amount']) / 1000));
+            if ($pts <= 0) {
+                continue;
+            }
+            $cid = (int)$ord['customer_id'];
+            $oid = (int)$ord['order_id'];
+            $num = (string)$ord['order_number'];
+
+            $updCust->execute([':pts' => $pts, ':cid' => $cid]);
+            $getBal->execute([':cid' => $cid]);
+            $bal = max(0, (int)$getBal->fetchColumn());
+
+            $insTx->execute([
+                ':cid' => $cid,
+                ':oid' => $oid,
+                ':pts' => $pts,
+                ':bal' => $bal,
+                ':desc' => "Tích điểm đơn hàng #{$num} (1,000đ = 1 pt)"
+            ]);
+        }
+    } catch (PDOException $e) {
+        // Bỏ qua nếu bảng point_transaction chưa được khởi tạo
+    }
 }
 
 /**

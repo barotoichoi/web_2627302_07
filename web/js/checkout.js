@@ -11,12 +11,15 @@
 
     let savedAddresses = [];
     let userProfile = null;
+    let ownedPromos = [];
     try {
         savedAddresses = JSON.parse(pageEl.dataset.addresses || "[]") || [];
         userProfile = JSON.parse(pageEl.dataset.profile || "null");
+        ownedPromos = JSON.parse(pageEl.dataset.ownedPromos || "[]") || [];
     } catch {
         savedAddresses = [];
         userProfile = null;
+        ownedPromos = [];
     }
 
     const placeOrderBtn = document.getElementById("placeOrderBtn");
@@ -35,6 +38,10 @@
     const promoInput = document.getElementById("promoCodeInput");
     const promoInputGroup = document.getElementById("promoInputGroup");
     const promoQuickList = document.getElementById("promoQuickList");
+    const ownedPromoSelect = document.getElementById("ownedPromoSelect");
+    const ownedPromoCountBadge = document.getElementById("ownedPromoCountBadge");
+    const openRedeemFromCheckoutBtn = document.getElementById("openRedeemFromCheckout");
+    const earnedPointsEl = document.getElementById("checkoutEarnedPoints");
     const applyPromoBtn = document.getElementById("applyPromoBtn");
     const removePromoBtn = document.getElementById("removePromoBtn");
     const promoFormRow = document.getElementById("promoFormRow");
@@ -282,18 +289,87 @@
         }
     }
 
+    function renderOwnedPromosDropdown(selectedCustomerPromoId = 0) {
+        if (!ownedPromoSelect) return;
+
+        if (ownedPromoCountBadge) {
+            ownedPromoCountBadge.textContent = `(${ownedPromos.length})`;
+        }
+
+        if (!Array.isArray(ownedPromos) || ownedPromos.length === 0) {
+            ownedPromoSelect.innerHTML = `<option value="">-- Bạn chưa sở hữu mã nào (Bấm Đổi điểm để nhận mã) --</option>`;
+            return;
+        }
+
+        const optionsHtml = ownedPromos.map(op => {
+            const cpId = Number(op.customer_promotion_id);
+            const isPercent = String(op.discount_type) === "percent";
+            const discText = isPercent
+                ? `Giảm ${Number(op.discount_value)}%` + (op.max_discount ? ` (tối đa ${formatPrice(op.max_discount)})` : "")
+                : `Giảm ${formatPrice(op.discount_value)}`;
+            const minText = Number(op.min_order_amount) > 0
+                ? ` • Đơn từ ${formatPrice(op.min_order_amount)}`
+                : "";
+            const label = `[${op.promotion_code}] ${discText}${minText}`;
+
+            return `<option value="${cpId}" data-promo-code="${escapeHTML(op.promotion_code)}" ${cpId === Number(selectedCustomerPromoId) ? "selected" : ""}>${escapeHTML(label)}</option>`;
+        }).join("");
+
+        ownedPromoSelect.innerHTML =
+            `<option value="">-- Chọn promotion đang sở hữu (${ownedPromos.length} mã) --</option>` + optionsHtml;
+    }
+
+    if (ownedPromoSelect) {
+        renderOwnedPromosDropdown();
+
+        ownedPromoSelect.addEventListener("change", async () => {
+            const chosenCpId = Number(ownedPromoSelect.value || 0);
+            if (chosenCpId <= 0) {
+                return;
+            }
+            const selectedOpt = ownedPromoSelect.options[ownedPromoSelect.selectedIndex];
+            const code = selectedOpt?.dataset?.promoCode || "";
+            if (!code) return;
+
+            const ok = await applyPromoCode(code, false, chosenCpId);
+            if (!ok) {
+                ownedPromoSelect.value = "";
+            }
+        });
+    }
+
+    if (openRedeemFromCheckoutBtn) {
+        openRedeemFromCheckoutBtn.addEventListener("click", () => {
+            if (typeof window.openUniProfileModal === "function") {
+                window.openUniProfileModal("redeem");
+            }
+        });
+    }
+
+    window.addEventListener("uniPromotionsUpdated", event => {
+        const detail = event.detail || {};
+        if (Array.isArray(detail.owned_promotions)) {
+            ownedPromos = detail.owned_promotions;
+            const currentCpId = appliedPromo ? Number(appliedPromo.customer_promotion_id || 0) : 0;
+            renderOwnedPromosDropdown(currentCpId);
+        }
+    });
+
     function clearPromo(message, type = "error") {
         appliedPromo = null;
+        if (ownedPromoSelect) {
+            ownedPromoSelect.value = "";
+        }
         renderPromoState();
         showPromoMessage(type, message || "");
         updateTotal();
     }
 
-    async function applyPromoCode(rawCode, silent = false) {
+    async function applyPromoCode(rawCode, silent = false, preferredCustomerPromoId = 0) {
         const code = String(rawCode || "").replace(/\s+/g, "").toUpperCase();
         if (!code) {
             if (!silent) {
-                showPromoMessage("error", "Vui lòng nhập mã khuyến mãi.");
+                showPromoMessage("error", "Vui lòng nhập hoặc chọn mã khuyến mãi.");
                 promoInput && promoInput.focus();
             }
             return false;
@@ -316,9 +392,10 @@
 
             if (!res.ok || !data.success || !data.promotion) {
                 appliedPromo = null;
+                if (ownedPromoSelect) ownedPromoSelect.value = "";
                 renderPromoState();
                 if (!silent) {
-                    showPromoMessage("error", data.message || "Mã khuyến mãi không hợp lệ.");
+                    showPromoMessage("error", data.message || "Mã khuyến mãi không hợp lệ hoặc không còn active.");
                     if (promoInput) promoInput.classList.add("checkout-invalid");
                     if (promoInputGroup) promoInputGroup.classList.add("is-invalid");
                 } else {
@@ -328,10 +405,26 @@
                 return false;
             }
 
-            appliedPromo = data.promotion;
+            let matchedCpId = Number(preferredCustomerPromoId || 0);
+            if (matchedCpId <= 0 && Array.isArray(ownedPromos)) {
+                const matchedOwned = ownedPromos.find(op =>
+                    String(op.promotion_code || "").toUpperCase() === String(data.promotion.promotion_code || "").toUpperCase()
+                );
+                if (matchedOwned) {
+                    matchedCpId = Number(matchedOwned.customer_promotion_id || 0);
+                }
+            }
+
+            appliedPromo = {
+                ...data.promotion,
+                customer_promotion_id: matchedCpId
+            };
             renderPromoState();
             showPromoMessage("success", `${data.message} Bạn được giảm ${formatPrice(data.discount)}.`);
             if (promoInput) promoInput.value = "";
+            if (ownedPromoSelect) {
+                ownedPromoSelect.value = matchedCpId > 0 ? String(matchedCpId) : "";
+            }
             updateTotal();
             return true;
         } catch (err) {
@@ -399,7 +492,20 @@
             }
         }
 
-        totalElement.textContent = formatPrice(Math.max(0, currentSubtotal + shipping - discount));
+        const finalGrandTotal = Math.max(0, currentSubtotal + shipping - discount);
+        totalElement.textContent = formatPrice(finalGrandTotal);
+
+        if (earnedPointsEl) {
+            const earnedRow = document.getElementById("checkoutEarnedPointsRow");
+            if (appliedPromo && discount > 0) {
+                earnedPointsEl.textContent = "0 pts (đã dùng mã)";
+                if (earnedRow) earnedRow.classList.add("is-muted");
+            } else {
+                const pts = Math.max(0, Math.floor(finalGrandTotal / 1000));
+                earnedPointsEl.textContent = `+${pts} pts`;
+                if (earnedRow) earnedRow.classList.remove("is-muted");
+            }
+        }
     }
 
     function renderCheckout() {
@@ -592,6 +698,7 @@
                 items: cart,
                 promotion: promoForOrder,
                 promotionCode: promoForOrder ? promoForOrder.promotion_code : "",
+                customerPromotionId: promoForOrder ? Number(promoForOrder.customer_promotion_id || 0) : 0,
                 subtotal: currentSubtotal,
                 shipping: shippingFee,
                 discount: discountAmount,
@@ -616,6 +723,7 @@
                 note: noteVal,
                 delivery: deliveryVal,
                 promotionCode: promoForOrder ? promoForOrder.promotion_code : "",
+                customerPromotionId: promoForOrder ? Number(promoForOrder.customer_promotion_id || 0) : 0,
                 items: cart
             };
             let apiResult;
@@ -637,6 +745,7 @@
                         payment_method: "cod",
                         payment_status: "unpaid",
                         promotion_code: promoForOrder ? promoForOrder.promotion_code : "",
+                        customer_promotion_id: promoForOrder ? Number(promoForOrder.customer_promotion_id || 0) : 0,
                         items: cart
                     })
                 });

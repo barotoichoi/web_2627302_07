@@ -4,10 +4,10 @@
 # Tự động đồng bộ 2 chiều giữa Database (bảng product) và file .txt
 # ==============================================================================
 
-1 | 0.7mm Retractable Blue Ballpoint Pen | Pens | 38000.00 | 106 | img/Pens/0.7mm Retractable Blue Ballpoint Pen.jpg
+1 | 0.7mm Retractable Blue Ballpoint Pen | Pens | 38000.00 | 105 | img/Pens/0.7mm Retractable Blue Ballpoint Pen.jpg
 2 | Hexagonal 2B Wooden Pencil | Pens | 30000.00 | 134 | img/Pens/Hexagonal 2B Wooden Pencil.jpg
-3 | 0.5mm Mechanical Drafting Pencil | Pens | 88000.00 | 78 | img/Pens/0.5mm Mechanical Drafting Pencil.jpg
-4 | Chisel Tip Fluorescent Highlighter | Pens | 55000.00 | 94 | img/Pens/Chisel Tip Fluorescent Highlighter.jpg
+3 | 0.5mm Mechanical Drafting Pencil | Pens | 88000.00 | 77 | img/Pens/0.5mm Mechanical Drafting Pencil.jpg
+4 | Chisel Tip Fluorescent Highlighter | Pens | 55000.00 | 93 | img/Pens/Chisel Tip Fluorescent Highlighter.jpg
 5 | Dry-Erase Bullet Tip Whiteboard Marker | Pens | 60000.00 | 84 | img/Pens/Dry-Erase Bullet Tip Whiteboard Marker.jpg
 6 | Black Gel Ink Pen | Pens | 45000.00 | 100 | img/Pens/Black Gel Ink Pen.jpg
 7 | Red Ballpoint Pen | Pens | 38000.00 | 109 | img/Pens/Red Ballpoint Pen.jpg
@@ -20,9 +20,9 @@
 14 | Dual Brush Art Marker | Pens | 80000.00 | 70 | img/Pens/Dual Brush Art Marker.jpg
 15 | Colored Ballpoint Pen Set | Pens | 150000.00 | 65 | img/Pens/Colored Ballpoint Pen Set.jpg
 16 | Black Calligraphy Pen | Pens | 113000.00 | 45 | img/Pens/Black Calligraphy Pen.png
-17 | 120-Page College Ruled Notebook | Notebooks | 100000.00 | 70 | img/Notebooks/120-Page College Ruled Notebook.jpg
-18 | A5 Twin-Wire Spiral Notebook (200 Pages) | Notebooks | 163000.00 | 60 | img/Notebooks/A5 Twin-Wire Spiral Notebook (200 Pages).jpg
-19 | 5-Color Neon Sticky Notes Pad | Notebooks | 87000.00 | 90 | img/Notebooks/5-Color Neon Sticky Notes Pad.jpg
+17 | 120-Page College Ruled Notebook | Notebooks | 100000.00 | 69 | img/Notebooks/120-Page College Ruled Notebook.jpg
+18 | A5 Twin-Wire Spiral Notebook (200 Pages) | Notebooks | 163000.00 | 59 | img/Notebooks/A5 Twin-Wire Spiral Notebook (200 Pages).jpg
+19 | 5-Color Neon Sticky Notes Pad | Notebooks | 87000.00 | 89 | img/Notebooks/5-Color Neon Sticky Notes Pad.jpg
 20 | A4 Hardcover Ruled Notebook | Notebooks | 225000.00 | 45 | img/Notebooks/A4 Hardcover Ruled Notebook.jpg
 21 | A5 Dotted Bullet Journal | Notebooks | 188000.00 | 55 | img/Notebooks/A5 Dotted Bullet Journal.jpg
 22 | Pocket Size Memo Notebook | Notebooks | 63000.00 | 100 | img/Notebooks/Pocket Size Memo Notebook.jpg

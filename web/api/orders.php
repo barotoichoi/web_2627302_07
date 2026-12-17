@@ -6,6 +6,130 @@ require_once __DIR__ . '/../database/product_data_sync.php';
 require_once __DIR__ . '/../database/order_data_sync.php';
 
 /**
+ * Quy đổi tiền đơn hàng thành điểm tích lũy theo tỷ lệ: cứ 1,000 VNĐ = 1 point
+ */
+function calculateOrderLoyaltyPoints(float $amount): int {
+    return max(0, (int)floor($amount / 1000));
+}
+
+/**
+ * Cộng điểm tích lũy cho khách hàng khi đặt đơn (chống cộng trùng bằng bảng point_transaction)
+ */
+function awardOrderLoyaltyPoints(
+    PDO $conn,
+    ?int $customerId,
+    int $orderId,
+    string $orderNumber,
+    float $totalAmount
+): int {
+    if ($customerId === null || $customerId <= 0 || $orderId <= 0) {
+        return 0;
+    }
+
+    $points = calculateOrderLoyaltyPoints($totalAmount);
+    if ($points <= 0) {
+        return 0;
+    }
+
+    // Đơn hàng đã áp dụng mã khuyến mãi thì không được tích điểm
+    $promoChk = $conn->prepare("
+        SELECT promotion_id, COALESCE(discount_amount, 0) AS discount_amount
+        FROM `orders`
+        WHERE order_id = :oid
+        LIMIT 1
+    ");
+    $promoChk->execute([':oid' => $orderId]);
+    $promoMeta = $promoChk->fetch(PDO::FETCH_ASSOC);
+    if ($promoMeta && ($promoMeta['promotion_id'] !== null || (float)$promoMeta['discount_amount'] > 0)) {
+        return 0;
+    }
+
+    $chk = $conn->prepare("
+        SELECT COALESCE(SUM(points), 0)
+        FROM point_transaction
+        WHERE customer_id = :cid AND order_id = :oid
+    ");
+    $chk->execute([':cid' => $customerId, ':oid' => $orderId]);
+    if ((int)$chk->fetchColumn() > 0) {
+        return 0;
+    }
+
+    $upd = $conn->prepare("
+        UPDATE customer
+        SET loyalty_points = loyalty_points + :pts
+        WHERE customer_id = :cid
+    ");
+    $upd->execute([':pts' => $points, ':cid' => $customerId]);
+
+    $balStmt = $conn->prepare("SELECT COALESCE(loyalty_points, 0) FROM customer WHERE customer_id = :cid LIMIT 1");
+    $balStmt->execute([':cid' => $customerId]);
+    $balanceAfter = max(0, (int)$balStmt->fetchColumn());
+
+    $insTx = $conn->prepare("
+        INSERT INTO point_transaction (customer_id, order_id, points, balance_after, description)
+        VALUES (:cid, :oid, :pts, :bal, :desc)
+    ");
+    $insTx->execute([
+        ':cid' => $customerId,
+        ':oid' => $orderId,
+        ':pts' => $points,
+        ':bal' => $balanceAfter,
+        ':desc' => "Tích điểm đơn hàng #{$orderNumber} (1,000đ = 1 pt)"
+    ]);
+
+    return $points;
+}
+
+/**
+ * Hoàn/trừ lại điểm tích lũy đã cộng nếu đơn hàng bị hủy
+ */
+function reverseOrderLoyaltyPointsIfCancelled(
+    PDO $conn,
+    ?int $customerId,
+    int $orderId,
+    string $orderNumber
+): void {
+    if ($customerId === null || $customerId <= 0 || $orderId <= 0) {
+        return;
+    }
+
+    $chk = $conn->prepare("
+        SELECT COALESCE(SUM(points), 0)
+        FROM point_transaction
+        WHERE customer_id = :cid AND order_id = :oid
+    ");
+    $chk->execute([':cid' => $customerId, ':oid' => $orderId]);
+    $netAwarded = (int)$chk->fetchColumn();
+
+    if ($netAwarded <= 0) {
+        return;
+    }
+
+    $upd = $conn->prepare("
+        UPDATE customer
+        SET loyalty_points = GREATEST(0, loyalty_points - :pts)
+        WHERE customer_id = :cid
+    ");
+    $upd->execute([':pts' => $netAwarded, ':cid' => $customerId]);
+
+    $balStmt = $conn->prepare("SELECT COALESCE(loyalty_points, 0) FROM customer WHERE customer_id = :cid LIMIT 1");
+    $balStmt->execute([':cid' => $customerId]);
+    $balanceAfter = max(0, (int)$balStmt->fetchColumn());
+
+    $insTx = $conn->prepare("
+        INSERT INTO point_transaction (customer_id, order_id, points, balance_after, description)
+        VALUES (:cid, :oid, :pts, :bal, :desc)
+    ");
+    $insTx->execute([
+        ':cid' => $customerId,
+        ':oid' => $orderId,
+        ':pts' => -$netAwarded,
+        ':bal' => $balanceAfter,
+        ':desc' => "Trừ điểm do hủy đơn hàng #{$orderNumber}"
+    ]);
+}
+
+/**
  * Đếm số đơn hàng đang xử lý / đang vận chuyển của user
  */
 function getActiveOrderCount(PDO $conn, int $userId): int {
@@ -285,9 +409,10 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     respondOrders(false, 'Invalid order ID or status value.', [], 400);
                 }
 
-                $chk = $conn->prepare("SELECT order_id FROM `orders` WHERE order_id = :order_id LIMIT 1");
+                $chk = $conn->prepare("SELECT order_id, order_number, customer_id, total_amount FROM `orders` WHERE order_id = :order_id LIMIT 1");
                 $chk->execute([':order_id' => $orderId]);
-                if (!$chk->fetch()) {
+                $existingOrder = $chk->fetch(PDO::FETCH_ASSOC);
+                if (!$existingOrder) {
                     respondOrders(false, 'Order not found.', [], 404);
                 }
 
@@ -340,6 +465,15 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                         ':payment_status' => $paymentStatus,
                         ':order_id' => $orderId
                     ]);
+                }
+
+                // Đồng bộ điểm tích lũy nếu Admin hủy đơn hoặc chuyển sang đã giao/đã thanh toán
+                $ordCustId = $existingOrder['customer_id'] !== null ? (int)$existingOrder['customer_id'] : null;
+                $ordNum = (string)($existingOrder['order_number'] ?? $orderId);
+                if ($orderStatus === 'cancelled') {
+                    reverseOrderLoyaltyPointsIfCancelled($conn, $ordCustId, $orderId, $ordNum);
+                } elseif ($orderStatus === 'delivered' || $paymentStatus === 'paid') {
+                    awardOrderLoyaltyPoints($conn, $ordCustId, $orderId, $ordNum, (float)($existingOrder['total_amount'] ?? 0));
                 }
 
                 // Tự động đồng bộ đơn hàng vừa cập nhật ra file data_order.txt
@@ -492,6 +626,7 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
             if ($sessionUserId <= 0) {
                 ensureOrdersCustomerIdNullable($conn);
             }
+            ensureCustomerPromotionTable($conn);
 
             $conn->beginTransaction();
 
@@ -612,10 +747,32 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     }
                 }
 
-                // Tăng số lượt đã dùng của mã khuyến mãi
+                // Tăng số lượt đã dùng của mã khuyến mãi & đánh dấu voucher khách đang sở hữu (nếu có)
                 if ($promotionId !== null) {
                     $updPromo = $conn->prepare("UPDATE promotion SET used_count = used_count + 1 WHERE promotion_id = :pid");
                     $updPromo->execute([':pid' => $promotionId]);
+
+                    if ($customerId !== null) {
+                        markCustomerOwnedPromotionUsed(
+                            $conn,
+                            $customerId,
+                            $promotionId,
+                            $newOrderId,
+                            (int)($data['customer_promotion_id'] ?? 0)
+                        );
+                    }
+                }
+
+                // Quy đổi tiền đơn hàng thành điểm tích lũy (1,000 VNĐ = 1 point) - KHÔNG tích điểm nếu đơn đã dùng mã khuyến mãi
+                $earnedPoints = 0;
+                if ($customerId !== null && $promotionId === null && $discountAmount <= 0) {
+                    $earnedPoints = awardOrderLoyaltyPoints(
+                        $conn,
+                        $customerId,
+                        $newOrderId,
+                        $orderNumber,
+                        $totalAmount
+                    );
                 }
 
                 // Sau khi tạo đơn thành công, làm trống giỏ hàng SQL của khách (nếu đã đăng nhập)
@@ -623,7 +780,9 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     clearCustomerCartByCustomerId($conn, $customerId);
                 }
 
-                $conn->commit();
+                if ($conn->inTransaction()) {
+                    $conn->commit();
+                }
 
                 // Đồng bộ số lượng tồn kho, giỏ hàng và đơn hàng mới ra các file .txt
                 exportProductsFromDatabaseToTxt($conn);
@@ -644,6 +803,8 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     'total_amount' => $totalAmount,
                     'promotion_code' => $promotionId !== null ? normalizePromotionCodeKey($promotionCode) : null,
                     'customer_id' => $customerId,
+                    'earned_points' => $earnedPoints,
+                    'loyalty_points' => $sessionUserId > 0 ? getCustomerLoyaltyPointsByUserId($conn, $sessionUserId) : 0,
                     'active_count' => $sessionUserId > 0 ? getActiveOrderCount($conn, $sessionUserId) : 0
                 ], 201);
             } catch (PDOException $e) {
@@ -670,7 +831,7 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
             $customerId = ensureCustomerRecord($conn, $sessionUserId);
 
             $chkStmt = $conn->prepare("
-                SELECT order_id, order_status
+                SELECT order_id, order_number, order_status, total_amount
                 FROM `orders`
                 WHERE order_id = :order_id AND customer_id = :cid
                 LIMIT 1
@@ -692,6 +853,13 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     WHERE order_id = :order_id AND customer_id = :cid
                 ");
                 $upd->execute([':order_id' => $orderId, ':cid' => $customerId]);
+                awardOrderLoyaltyPoints(
+                    $conn,
+                    $customerId,
+                    $orderId,
+                    (string)($orderRow['order_number'] ?? $orderId),
+                    (float)($orderRow['total_amount'] ?? 0)
+                );
                 $msg = 'Đã xác nhận nhận hàng thành công! Đơn hàng đã chuyển sang Lịch sử đơn hàng.';
             } else {
                 if (!in_array($orderRow['order_status'], ['pending', 'confirmed', 'processing'], true)) {
@@ -703,6 +871,12 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     WHERE order_id = :order_id AND customer_id = :cid
                 ");
                 $upd->execute([':order_id' => $orderId, ':cid' => $customerId]);
+                reverseOrderLoyaltyPointsIfCancelled(
+                    $conn,
+                    $customerId,
+                    $orderId,
+                    (string)($orderRow['order_number'] ?? $orderId)
+                );
                 $msg = 'Đã hủy đơn hàng.';
             }
 
