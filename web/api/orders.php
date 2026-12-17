@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/users.php';
 require_once __DIR__ . '/cart.php';
+require_once __DIR__ . '/promotions.php';
 require_once __DIR__ . '/../database/product_data_sync.php';
 require_once __DIR__ . '/../database/order_data_sync.php';
 
@@ -456,8 +457,11 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 ];
             }
 
-            $totalAmount = round($subtotal + $shippingFee, 2);
             $subtotal = round($subtotal, 2);
+            $promotionCode = trim((string)($data['promotion_code'] ?? ''));
+            $promotionId = null;
+            $discountAmount = 0.00;
+            $totalAmount = round($subtotal + $shippingFee, 2);
 
             $requestedOrderNumber = strtoupper(ltrim(trim((string)($data['order_number'] ?? '')), '#'));
             $orderNumber = '';
@@ -496,10 +500,23 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     ? ensureCustomerRecord($conn, $sessionUserId)
                     : null;
 
+                // Kiểm tra lại mã khuyến mãi phía server (khóa dòng để tránh vượt usage_limit)
+                if ($promotionCode !== '') {
+                    $promoCheck = validatePromotionForOrder($conn, $promotionCode, $subtotal, true);
+                    if (!$promoCheck['valid']) {
+                        $conn->rollBack();
+                        respondOrders(false, $promoCheck['message'], ['promotion_invalid' => true], 422);
+                    }
+                    $promotionId = (int)$promoCheck['promotion']['promotion_id'];
+                    $discountAmount = (float)$promoCheck['discount'];
+                    $totalAmount = round(max(0, $subtotal + $shippingFee - $discountAmount), 2);
+                }
+
                 $insOrder = $conn->prepare("
                     INSERT INTO `orders` (
                         order_number,
                         customer_id,
+                        promotion_id,
                         discount_amount,
                         order_note,
                         delivery_method,
@@ -517,7 +534,8 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     ) VALUES (
                         :order_number,
                         :customer_id,
-                        0.00,
+                        :promotion_id,
+                        :discount_amount,
                         :order_note,
                         :delivery_method,
                         :payment_method,
@@ -536,6 +554,8 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 $insOrder->execute([
                     ':order_number' => $orderNumber,
                     ':customer_id' => $customerId,
+                    ':promotion_id' => $promotionId,
+                    ':discount_amount' => $discountAmount,
                     ':order_note' => $orderNote !== '' ? $orderNote : null,
                     ':delivery_method' => $deliveryMethod,
                     ':payment_method' => $paymentMethod,
@@ -592,6 +612,12 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                     }
                 }
 
+                // Tăng số lượt đã dùng của mã khuyến mãi
+                if ($promotionId !== null) {
+                    $updPromo = $conn->prepare("UPDATE promotion SET used_count = used_count + 1 WHERE promotion_id = :pid");
+                    $updPromo->execute([':pid' => $promotionId]);
+                }
+
                 // Sau khi tạo đơn thành công, làm trống giỏ hàng SQL của khách (nếu đã đăng nhập)
                 if ($customerId !== null) {
                     clearCustomerCartByCustomerId($conn, $customerId);
@@ -605,10 +631,18 @@ if ($ordersScriptFile !== false && $ordersCurrentFile !== false && strcasecmp($o
                 if ($customerId !== null) {
                     exportAllCartsDataToTxt($conn);
                 }
+                if ($promotionId !== null) {
+                    exportPromotionsFromDatabaseToTxt($conn);
+                }
 
                 respondOrders(true, 'Đặt hàng thành công!', [
                     'order_id' => $newOrderId,
                     'order_number' => $orderNumber,
+                    'subtotal' => $subtotal,
+                    'shipping_fee' => $shippingFee,
+                    'discount_amount' => $discountAmount,
+                    'total_amount' => $totalAmount,
+                    'promotion_code' => $promotionId !== null ? normalizePromotionCodeKey($promotionCode) : null,
                     'customer_id' => $customerId,
                     'active_count' => $sessionUserId > 0 ? getActiveOrderCount($conn, $sessionUserId) : 0
                 ], 201);

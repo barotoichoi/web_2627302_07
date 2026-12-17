@@ -196,12 +196,19 @@ function syncProductsFromTxtToDatabase(PDO $conn, ?string $filePath = null): arr
     $updStmt = $conn->prepare("
         UPDATE product
         SET
+            product_id = :new_product_id,
             name = :name,
             category = :category,
             price = :price,
             stock = :stock,
             image_url = :image_url
-        WHERE product_id = :product_id
+        WHERE product_id = :old_product_id
+    ");
+
+    $moveIdStmt = $conn->prepare("
+        UPDATE product
+        SET product_id = :new_id
+        WHERE product_id = :old_id
     ");
 
     $inserted = 0;
@@ -209,6 +216,7 @@ function syncProductsFromTxtToDatabase(PDO $conn, ?string $filePath = null): arr
     $skipped = 0;
     $needRewriteIds = false;
     $seenNamesInTxt = [];
+    $syncedProductIds = [];
 
     foreach ($txtItems as $item) {
         $nameKey = normalizeProductNameKey($item['name']);
@@ -231,7 +239,11 @@ function syncProductsFromTxtToDatabase(PDO $conn, ?string $filePath = null): arr
         }
 
         if ($matchedRow !== null) {
-            // Đã tồn tại -> KHÔNG import lần 2! Chỉ cập nhật nếu dữ liệu trong file txt có thay đổi
+            $matchedId = (int)$matchedRow['product_id'];
+            $targetId = $item['product_id'] > 0 ? (int)$item['product_id'] : $matchedId;
+
+            // Đã tồn tại -> KHÔNG import lần 2! Chỉ cập nhật nếu ID hoặc thông tin trong file txt khác DB
+            $sameId = $matchedId === $targetId;
             $sameName = trim((string)$matchedRow['name']) === $item['name'];
             $sameCat = trim((string)$matchedRow['category']) === $item['category'];
             $samePrice = abs((float)$matchedRow['price'] - (float)$item['price']) < 0.005;
@@ -241,33 +253,56 @@ function syncProductsFromTxtToDatabase(PDO $conn, ?string $filePath = null): arr
                 : null;
             $sameImg = $dbImg === $item['image_url'];
 
-            if ($sameName && $sameCat && $samePrice && $sameStock && $sameImg) {
+            if ($sameId && $sameName && $sameCat && $samePrice && $sameStock && $sameImg) {
+                $syncedProductIds[$matchedId] = true;
                 $skipped++;
                 continue;
             }
 
-            $matchedId = (int)$matchedRow['product_id'];
+            // Nếu targetId đang bị một dòng khác chiếm chỗ, dời tạm dòng đó sang ID trống để tránh đụng PK
+            if (!$sameId && isset($existingById[$targetId])) {
+                $occupant = $existingById[$targetId];
+                $tempId = max(array_keys($existingById)) + 1;
+                $moveIdStmt->execute([
+                    ':new_id' => $tempId,
+                    ':old_id' => $targetId
+                ]);
+                unset($existingById[$targetId]);
+                $occupant['product_id'] = $tempId;
+                $existingById[$tempId] = $occupant;
+                $occNameKey = normalizeProductNameKey((string)($occupant['name'] ?? ''));
+                if ($occNameKey !== '' && isset($existingByName[$occNameKey]) && (int)$existingByName[$occNameKey]['product_id'] === $targetId) {
+                    $existingByName[$occNameKey] = $occupant;
+                }
+            }
+
             $updStmt->execute([
+                ':new_product_id' => $targetId,
                 ':name' => $item['name'],
                 ':category' => $item['category'],
                 ':price' => $item['price'],
                 ':stock' => $item['stock'],
                 ':image_url' => $item['image_url'],
-                ':product_id' => $matchedId
+                ':old_product_id' => $matchedId
             ]);
 
+            if (!$sameId) {
+                unset($existingById[$matchedId]);
+            }
+
             $updatedRow = [
-                'product_id' => $matchedId,
+                'product_id' => $targetId,
                 'name' => $item['name'],
                 'category' => $item['category'],
                 'price' => $item['price'],
                 'stock' => $item['stock'],
                 'image_url' => $item['image_url']
             ];
-            $existingById[$matchedId] = $updatedRow;
+            $existingById[$targetId] = $updatedRow;
             if ($nameKey !== '') {
                 $existingByName[$nameKey] = $updatedRow;
             }
+            $syncedProductIds[$targetId] = true;
             $updated++;
             continue;
         }
@@ -307,7 +342,21 @@ function syncProductsFromTxtToDatabase(PDO $conn, ?string $filePath = null): arr
         if ($nameKey !== '') {
             $existingByName[$nameKey] = $newRow;
         }
+        $syncedProductIds[$newId] = true;
         $inserted++;
+    }
+
+    // Đồng bộ chiều xóa: dọn các dòng trong bảng product không còn nằm trong data_products.txt
+    foreach ($existingById as $dbPid => $dbRow) {
+        if (isset($syncedProductIds[$dbPid])) {
+            continue;
+        }
+        try {
+            $delStale = $conn->prepare("DELETE FROM product WHERE product_id = :id");
+            $delStale->execute([':id' => $dbPid]);
+        } catch (PDOException $e) {
+            // Bỏ qua nếu đang bị ràng buộc khóa ngoại RESTRICT từ cart_item
+        }
     }
 
     // Nếu có dòng thêm tay chưa gắn ID trong file txt, cập nhật lại ID chuẩn từ DB vào file txt

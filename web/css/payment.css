@@ -586,3 +586,9 @@
     padding: 8px 0;
   }
 }
+
+
+/* Discount row (promotion code) */
+.summary-row[hidden] {
+    display: none !important;
+}

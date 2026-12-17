@@ -19,6 +19,11 @@ $summaryTotalClass = $summaryTotalClass ?? 'total-blue';
         <strong id="paymentSummaryShipping">0 VNĐ</strong>
     </div>
 
+    <div class="summary-row" id="paymentSummaryDiscountRow" hidden>
+        <span>Discount <small id="paymentSummaryDiscountCode"></small></span>
+        <strong id="paymentSummaryDiscount" style="color:#2e9e5b;">-0 VNĐ</strong>
+    </div>
+
     <div class="summary-divider"></div>
 
     <div class="summary-total-row">

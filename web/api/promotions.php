@@ -56,6 +56,88 @@ function getAllPromotions(PDO $conn): array
     return $rows;
 }
 
+/**
+ * Kiểm tra mã khuyến mãi có áp dụng được cho đơn hàng với subtotal cho trước hay không
+ * và tính số tiền được giảm.
+ * Trả về: ['valid' => bool, 'message' => string, 'promotion' => ?array, 'discount' => float]
+ * $forUpdate = true để khóa dòng (SELECT ... FOR UPDATE) khi đang trong transaction đặt hàng.
+ */
+function validatePromotionForOrder(PDO $conn, string $rawCode, float $subtotal, bool $forUpdate = false): array
+{
+    $code = normalizePromotionCodeKey($rawCode);
+    $fail = fn(string $msg) => ['valid' => false, 'message' => $msg, 'promotion' => null, 'discount' => 0.0];
+
+    if ($code === '') {
+        return $fail('Vui lòng nhập mã khuyến mãi.');
+    }
+
+    $sql = "
+        SELECT promotion_id, promotion_code, promotion_name, description, discount_type,
+               discount_value, max_discount, min_order_amount, usage_limit, used_count,
+               start_date, end_date, status
+        FROM promotion
+        WHERE promotion_code = :code
+        LIMIT 1
+    " . ($forUpdate ? ' FOR UPDATE' : '');
+    $stmt = $conn->prepare($sql);
+    $stmt->execute([':code' => $code]);
+    $promo = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$promo) {
+        return $fail('Mã khuyến mãi không tồn tại.');
+    }
+    if (empty($promo['status'])) {
+        return $fail('Mã khuyến mãi hiện không còn hoạt động.');
+    }
+
+    $today = date('Y-m-d');
+    if ($today < (string)$promo['start_date']) {
+        return $fail('Mã khuyến mãi chưa đến thời gian áp dụng (từ ' . $promo['start_date'] . ').');
+    }
+    if ($today > (string)$promo['end_date']) {
+        return $fail('Mã khuyến mãi đã hết hạn.');
+    }
+
+    $usageLimit = ($promo['usage_limit'] !== null && $promo['usage_limit'] !== '') ? (int)$promo['usage_limit'] : null;
+    if ($usageLimit !== null && (int)$promo['used_count'] >= $usageLimit) {
+        return $fail('Mã khuyến mãi đã hết lượt sử dụng.');
+    }
+
+    $minOrder = (float)$promo['min_order_amount'];
+    if ($subtotal < $minOrder) {
+        return $fail('Đơn hàng cần tối thiểu ' . number_format($minOrder, 0, '.', ',') . ' VNĐ để dùng mã này.');
+    }
+
+    $value = (float)$promo['discount_value'];
+    $maxDiscount = ($promo['max_discount'] !== null && $promo['max_discount'] !== '') ? (float)$promo['max_discount'] : null;
+
+    if ($promo['discount_type'] === 'percent') {
+        $discount = $subtotal * $value / 100;
+        if ($maxDiscount !== null && $maxDiscount > 0) {
+            $discount = min($discount, $maxDiscount);
+        }
+    } else {
+        $discount = $value;
+    }
+    $discount = round(max(0, min($discount, $subtotal)), 2);
+
+    return [
+        'valid' => true,
+        'message' => 'Áp dụng mã khuyến mãi thành công!',
+        'promotion' => [
+            'promotion_id' => (int)$promo['promotion_id'],
+            'promotion_code' => (string)$promo['promotion_code'],
+            'promotion_name' => (string)$promo['promotion_name'],
+            'description' => $promo['description'],
+            'discount_type' => (string)$promo['discount_type'],
+            'discount_value' => $value,
+            'max_discount' => $maxDiscount,
+            'min_order_amount' => $minOrder
+        ],
+        'discount' => $discount
+    ];
+}
+
 // Chỉ chạy JSON API khi file promotions.php được gọi trực tiếp qua HTTP
 $promoScriptFile = realpath($_SERVER['SCRIPT_FILENAME'] ?? '');
 $promoCurrentFile = realpath(__FILE__);
@@ -86,6 +168,19 @@ if ($promoScriptFile !== false && $promoCurrentFile !== false && strcasecmp($pro
     }
 
     try {
+        // GET ?action=validate: Khách hàng kiểm tra mã khuyến mãi tại trang Checkout
+        if ($method === 'GET' && ($_GET['action'] ?? '') === 'validate') {
+            $result = validatePromotionForOrder(
+                $conn,
+                (string)($_GET['code'] ?? ''),
+                max(0, (float)($_GET['subtotal'] ?? 0))
+            );
+            respondPromotions($result['valid'], $result['message'], [
+                'promotion' => $result['promotion'],
+                'discount' => $result['discount']
+            ], $result['valid'] ? 200 : 422);
+        }
+
         // GET: Lấy danh sách khuyến mãi
         if ($method === 'GET') {
             respondPromotions(true, 'Promotions loaded.', [

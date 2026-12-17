@@ -32,7 +32,22 @@
     const defaultSaveStatus = document.getElementById("defaultSaveStatus");
     const openAddrBookBtn = document.getElementById("openAddrBookFromCheckout");
 
+    const promoInput = document.getElementById("promoCodeInput");
+    const promoInputGroup = document.getElementById("promoInputGroup");
+    const promoQuickList = document.getElementById("promoQuickList");
+    const applyPromoBtn = document.getElementById("applyPromoBtn");
+    const removePromoBtn = document.getElementById("removePromoBtn");
+    const promoFormRow = document.getElementById("promoFormRow");
+    const promoAppliedBox = document.getElementById("promoAppliedBox");
+    const promoAppliedCode = document.getElementById("promoAppliedCode");
+    const promoAppliedName = document.getElementById("promoAppliedName");
+    const promoMessage = document.getElementById("promoMessage");
+    const discountRow = document.getElementById("checkoutDiscountRow");
+    const discountElement = document.getElementById("checkoutDiscount");
+    const discountCodeElement = document.getElementById("checkoutDiscountCode");
+
     let currentSubtotal = 0;
+    let appliedPromo = null; // { promotion_code, promotion_name, discount_type, discount_value, max_discount, min_order_amount }
 
     function getCart() {
         try {
@@ -230,11 +245,161 @@
         return selected && selected.value === "express" ? 50000 : 0;
     }
 
+    function getDiscount() {
+        if (!appliedPromo) return 0;
+        if (flow && typeof flow.calculatePromoDiscount === "function") {
+            return flow.calculatePromoDiscount(appliedPromo, currentSubtotal);
+        }
+        return 0;
+    }
+
+    function showPromoMessage(type, message) {
+        if (!promoMessage) return;
+        if (!message) {
+            promoMessage.hidden = true;
+            promoMessage.textContent = "";
+            return;
+        }
+        promoMessage.hidden = false;
+        promoMessage.className = "checkout-promo-message " + type;
+        promoMessage.textContent = message;
+    }
+
+    function renderPromoState() {
+        if (!promoFormRow || !promoAppliedBox) return;
+        if (appliedPromo) {
+            promoFormRow.hidden = true;
+            promoAppliedBox.hidden = false;
+            promoAppliedCode.textContent = appliedPromo.promotion_code;
+            const typeText = appliedPromo.discount_type === "percent"
+                ? `Giảm ${Number(appliedPromo.discount_value)}%` +
+                    (appliedPromo.max_discount ? ` (tối đa ${formatPrice(appliedPromo.max_discount)})` : "")
+                : `Giảm ${formatPrice(appliedPromo.discount_value)}`;
+            promoAppliedName.textContent = (appliedPromo.promotion_name ? appliedPromo.promotion_name + " • " : "") + typeText;
+        } else {
+            promoFormRow.hidden = false;
+            promoAppliedBox.hidden = true;
+        }
+    }
+
+    function clearPromo(message, type = "error") {
+        appliedPromo = null;
+        renderPromoState();
+        showPromoMessage(type, message || "");
+        updateTotal();
+    }
+
+    async function applyPromoCode(rawCode, silent = false) {
+        const code = String(rawCode || "").replace(/\s+/g, "").toUpperCase();
+        if (!code) {
+            if (!silent) {
+                showPromoMessage("error", "Vui lòng nhập mã khuyến mãi.");
+                promoInput && promoInput.focus();
+            }
+            return false;
+        }
+        if (currentSubtotal <= 0) {
+            if (!silent) showPromoMessage("error", "Giỏ hàng đang trống.");
+            return false;
+        }
+
+        if (applyPromoBtn) applyPromoBtn.disabled = true;
+        if (promoInput) promoInput.classList.remove("checkout-invalid");
+        if (promoInputGroup) promoInputGroup.classList.remove("is-invalid");
+
+        try {
+            const url = "api/promotions.php?action=validate"
+                + "&code=" + encodeURIComponent(code)
+                + "&subtotal=" + encodeURIComponent(currentSubtotal);
+            const res = await fetch(url, { headers: { "Accept": "application/json" } });
+            const data = await res.json();
+
+            if (!res.ok || !data.success || !data.promotion) {
+                appliedPromo = null;
+                renderPromoState();
+                if (!silent) {
+                    showPromoMessage("error", data.message || "Mã khuyến mãi không hợp lệ.");
+                    if (promoInput) promoInput.classList.add("checkout-invalid");
+                    if (promoInputGroup) promoInputGroup.classList.add("is-invalid");
+                } else {
+                    showPromoMessage("error", data.message ? `Mã ${code}: ${data.message}` : "");
+                }
+                updateTotal();
+                return false;
+            }
+
+            appliedPromo = data.promotion;
+            renderPromoState();
+            showPromoMessage("success", `${data.message} Bạn được giảm ${formatPrice(data.discount)}.`);
+            if (promoInput) promoInput.value = "";
+            updateTotal();
+            return true;
+        } catch (err) {
+            if (!silent) showPromoMessage("error", "Không thể kiểm tra mã khuyến mãi. Vui lòng thử lại.");
+            return false;
+        } finally {
+            if (applyPromoBtn) applyPromoBtn.disabled = false;
+        }
+    }
+
+    if (applyPromoBtn) {
+        applyPromoBtn.addEventListener("click", () =>
+            applyPromoCode(promoInput ? promoInput.value : "")
+        );
+    }
+
+    if (promoInput) {
+        // Nhấn Enter trong ô mã -> áp dụng mã thay vì submit form đặt hàng
+        promoInput.addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                applyPromoCode(promoInput.value);
+            }
+        });
+        promoInput.addEventListener("input", () => {
+            promoInput.classList.remove("checkout-invalid");
+            if (promoInputGroup) promoInputGroup.classList.remove("is-invalid");
+        });
+    }
+
+    if (promoQuickList) {
+        promoQuickList.addEventListener("click", event => {
+            const chip = event.target.closest("[data-promo-code]");
+            if (!chip) return;
+            const code = chip.dataset.promoCode || "";
+            if (promoInput) promoInput.value = code;
+            applyPromoCode(code);
+        });
+    }
+
+    if (removePromoBtn) {
+        removePromoBtn.addEventListener("click", () => clearPromo("Đã gỡ mã khuyến mãi.", "success"));
+    }
+
     function updateTotal() {
         const shipping = getShippingFee();
 
+        // Nếu giỏ hàng thay đổi khiến đơn không còn đủ điều kiện tối thiểu -> tự gỡ mã
+        if (appliedPromo && currentSubtotal < (Number(appliedPromo.min_order_amount) || 0)) {
+            const minText = formatPrice(appliedPromo.min_order_amount);
+            appliedPromo = null;
+            renderPromoState();
+            showPromoMessage("error", `Đơn hàng cần tối thiểu ${minText} để dùng mã này. Mã đã được gỡ.`);
+        }
+
+        const discount = getDiscount();
+
         shippingElement.textContent = formatPrice(shipping);
-        totalElement.textContent = formatPrice(currentSubtotal + shipping);
+
+        if (discountRow) {
+            discountRow.hidden = discount <= 0;
+            if (discountElement) discountElement.textContent = "-" + formatPrice(discount);
+            if (discountCodeElement) {
+                discountCodeElement.textContent = appliedPromo ? appliedPromo.promotion_code : "";
+            }
+        }
+
+        totalElement.textContent = formatPrice(Math.max(0, currentSubtotal + shipping - discount));
     }
 
     function renderCheckout() {
@@ -251,6 +416,7 @@
             placeOrderBtn.disabled = true;
 
             currentSubtotal = 0;
+            subtotalElement.textContent = formatPrice(0);
             updateTotal();
             return;
         }
@@ -391,6 +557,8 @@
         }
 
         const shippingFee = getShippingFee();
+        const discountAmount = getDiscount();
+        const promoForOrder = discountAmount > 0 ? appliedPromo : null;
 
         const customerData = {
             name: document.getElementById("customerName").value.trim(),
@@ -422,9 +590,12 @@
                 delivery: deliveryVal,
                 payment: "bank",
                 items: cart,
+                promotion: promoForOrder,
+                promotionCode: promoForOrder ? promoForOrder.promotion_code : "",
                 subtotal: currentSubtotal,
                 shipping: shippingFee,
-                total: currentSubtotal + shippingFee,
+                discount: discountAmount,
+                total: Math.max(0, currentSubtotal + shippingFee - discountAmount),
                 createdAt: new Date().toISOString()
             };
             if (flow) {
@@ -435,6 +606,8 @@
         }
 
         // Nhánh 2: Cash on Delivery (COD) -> tạo đơn trong DB (cả đã đăng nhập và khách vãng lai), xóa giỏ hàng, chuyển sang Cash Order Confirmed
+        let finalDiscount = discountAmount;
+        let finalTotal = Math.max(0, currentSubtotal + shippingFee - discountAmount);
         try {
             const draftForServer = {
                 orderNumber: orderNumber,
@@ -442,6 +615,7 @@
                 address: addressData,
                 note: noteVal,
                 delivery: deliveryVal,
+                promotionCode: promoForOrder ? promoForOrder.promotion_code : "",
                 items: cart
             };
             let apiResult;
@@ -462,6 +636,7 @@
                         delivery_method: deliveryVal,
                         payment_method: "cod",
                         payment_status: "unpaid",
+                        promotion_code: promoForOrder ? promoForOrder.promotion_code : "",
                         items: cart
                     })
                 });
@@ -473,8 +648,18 @@
             if (apiResult && apiResult.order_number) {
                 orderNumber = apiResult.order_number;
             }
+            if (apiResult && typeof apiResult.discount_amount !== "undefined") {
+                finalDiscount = Number(apiResult.discount_amount) || 0;
+            }
+            if (apiResult && typeof apiResult.total_amount !== "undefined") {
+                finalTotal = Number(apiResult.total_amount) || 0;
+            }
         } catch (err) {
             alert(err.message);
+            // Mã khuyến mãi không còn hợp lệ (hết lượt / hết hạn...) -> gỡ mã để khách kiểm tra lại tổng tiền
+            if (promoForOrder && /khuyến mãi|mã này/i.test(err.message || "")) {
+                clearPromo(err.message);
+            }
             placeOrderBtn.disabled = false;
             return;
         }
@@ -490,9 +675,12 @@
             payment: "cod",
             paymentStatus: "unpaid",
             items: cart,
+            promotion: promoForOrder,
+            promotionCode: promoForOrder ? promoForOrder.promotion_code : "",
             subtotal: currentSubtotal,
             shipping: shippingFee,
-            total: currentSubtotal + shippingFee,
+            discount: finalDiscount,
+            total: finalTotal,
             status: "Shipped",
             createdAt: new Date().toISOString()
         };
@@ -550,4 +738,19 @@
 
     restorePendingDraftToForm();
     renderCheckout();
+
+    // Khôi phục mã khuyến mãi đã áp dụng trước đó (ví dụ quay lại từ trang QR) và kiểm tra lại với server
+    (function restorePendingPromo() {
+        const pending = flow ? flow.getPendingPayment() : null;
+        const code = pending && (pending.promotionCode || (pending.promotion && pending.promotion.promotion_code));
+        if (code) {
+            applyPromoCode(code, true);
+        }
+    })();
+
+    // Giỏ hàng vừa được đồng bộ từ SQL -> vẽ lại Order Summary
+    window.addEventListener("uniCartSynced", renderCheckout);
+    window.addEventListener("storage", event => {
+        if (event.key === CART_KEY) renderCheckout();
+    });
 })();
