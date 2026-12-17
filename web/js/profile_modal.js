@@ -20,8 +20,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const cancelAddrFormBtn = document.getElementById('cancelAddrFormBtn');
     const saveAddrBtn = document.getElementById('saveAddrBtn');
 
+    const toggleRedeemBoxBtn = document.getElementById('toggleRedeemBoxBtn');
+    const closeRedeemBoxBtn = document.getElementById('closeRedeemBoxBtn');
+    const redeemBox = document.getElementById('profileRedeemBox');
+    const redeemListEl = document.getElementById('profileRedeemList');
+    const ownedCountPill = document.getElementById('profileOwnedCountPill');
+    const pointsEl = document.getElementById('profileLoyaltyPoints');
+
     let currentProfile = null;
     let savedAddresses = [];
+    let redeemablePromotions = [];
+    let ownedPromotions = [];
+    let currentLoyaltyPoints = 0;
+
+    function formatVnd(amount) {
+        return Math.round(Number(amount || 0)).toLocaleString('en-US') + ' VNĐ';
+    }
 
     function escapeHTML(value) {
         return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -161,6 +175,139 @@ document.addEventListener('DOMContentLoaded', () => {
     openAddAddrBtn.addEventListener('click', () => openAddrForm(null));
     cancelAddrFormBtn.addEventListener('click', closeAddrForm);
 
+    function renderRedeemablePromotions() {
+        if (!redeemListEl) return;
+
+        if (pointsEl) {
+            pointsEl.textContent = currentLoyaltyPoints;
+        }
+        if (ownedCountPill) {
+            ownedCountPill.textContent = `Đang sở hữu: ${ownedPromotions.length} mã`;
+        }
+
+        if (!redeemablePromotions.length) {
+            redeemListEl.innerHTML = `
+                <div class="uni-redeem-empty">
+                    Hiện chưa có chương trình khuyến mãi nào đang hoạt động để đổi điểm.
+                </div>
+            `;
+            return;
+        }
+
+        redeemListEl.innerHTML = redeemablePromotions.map(promo => {
+            const cost = Math.max(1, Number(promo.points_cost || 1));
+            const canAfford = currentLoyaltyPoints >= cost;
+            const ownedCount = Number(promo.owned_count || 0);
+            const isPercent = String(promo.discount_type) === 'percent';
+            const discountText = isPercent
+                ? `Giảm ${Number(promo.discount_value)}%` + (promo.max_discount ? ` (tối đa ${formatVnd(promo.max_discount)})` : '')
+                : `Giảm ${formatVnd(promo.discount_value)}`;
+            const minOrderText = Number(promo.min_order_amount) > 0
+                ? `Đơn từ ${formatVnd(promo.min_order_amount)}`
+                : 'Không giới hạn đơn tối thiểu';
+
+            return `
+                <div class="uni-redeem-item">
+                    <div class="uni-redeem-item-info">
+                        <div class="uni-redeem-code-row">
+                            <span class="uni-redeem-code-tag">${escapeHTML(promo.promotion_code)}</span>
+                            ${ownedCount > 0 ? `<span class="uni-redeem-owned-tag"><i class="bi bi-check2-circle"></i> Đang có &times;${ownedCount}</span>` : ''}
+                        </div>
+                        <strong>${escapeHTML(promo.promotion_name)}</strong>
+                        <small>${escapeHTML(discountText)} &middot; ${escapeHTML(minOrderText)} &middot; HSD: ${escapeHTML(promo.end_date)}</small>
+                    </div>
+                    <button
+                        type="button"
+                        class="uni-redeem-action-btn"
+                        data-redeem-promo="${Number(promo.promotion_id)}"
+                        ${canAfford ? '' : 'disabled'}
+                        title="${canAfford ? `Đổi mã này với ${cost} điểm` : `Cần thêm ${cost - currentLoyaltyPoints} điểm`}"
+                    >
+                        <i class="bi bi-coin"></i>
+                        ${canAfford ? `Đổi ${cost} pts` : `${cost} pts`}
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function loadRedeemablePromotions() {
+        if (!redeemListEl) return;
+        try {
+            const res = await fetch('api/promotions.php?action=redeemable');
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || 'Không thể tải danh sách khuyến mãi.');
+            }
+            currentLoyaltyPoints = Math.max(0, Number(data.loyalty_points ?? currentLoyaltyPoints));
+            redeemablePromotions = Array.isArray(data.promotions) ? data.promotions : [];
+            ownedPromotions = Array.isArray(data.owned_promotions) ? data.owned_promotions : [];
+            renderRedeemablePromotions();
+        } catch (err) {
+            redeemListEl.innerHTML = `<div class="uni-redeem-empty">${escapeHTML(err.message)}</div>`;
+        }
+    }
+
+    function setRedeemBoxOpen(isOpen) {
+        if (!redeemBox || !toggleRedeemBoxBtn) return;
+        redeemBox.hidden = !isOpen;
+        toggleRedeemBoxBtn.classList.toggle('active', isOpen);
+        if (isOpen) {
+            loadRedeemablePromotions();
+        }
+    }
+
+    toggleRedeemBoxBtn?.addEventListener('click', () => {
+        setRedeemBoxOpen(Boolean(redeemBox?.hidden));
+    });
+
+    closeRedeemBoxBtn?.addEventListener('click', () => {
+        setRedeemBoxOpen(false);
+    });
+
+    redeemListEl?.addEventListener('click', async e => {
+        const btn = e.target.closest('[data-redeem-promo]');
+        if (!btn || btn.disabled) return;
+
+        const promotionId = Number(btn.dataset.redeemPromo);
+        if (promotionId <= 0) return;
+
+        clearProfileAlert();
+        btn.disabled = true;
+
+        try {
+            const res = await fetch('api/promotions.php?action=redeem', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ promotion_id: promotionId })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || 'Không thể đổi điểm.');
+            }
+
+            currentLoyaltyPoints = Math.max(0, Number(data.loyalty_points ?? 0));
+            if (currentProfile) {
+                currentProfile.loyalty_points = currentLoyaltyPoints;
+            }
+            redeemablePromotions = Array.isArray(data.promotions) ? data.promotions : redeemablePromotions;
+            ownedPromotions = Array.isArray(data.owned_promotions) ? data.owned_promotions : ownedPromotions;
+
+            renderRedeemablePromotions();
+            showProfileAlert('success', data.message || 'Đổi điểm lấy mã khuyến mãi thành công!');
+
+            window.dispatchEvent(new CustomEvent('uniPromotionsUpdated', {
+                detail: {
+                    loyalty_points: currentLoyaltyPoints,
+                    owned_promotions: ownedPromotions
+                }
+            }));
+        } catch (err) {
+            showProfileAlert('error', err.message);
+            renderRedeemablePromotions();
+        }
+    });
+
     async function loadCustomerProfile() {
         clearProfileAlert();
         closeAddrForm();
@@ -177,14 +324,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
             currentProfile = result.profile;
             savedAddresses = Array.isArray(result.addresses) ? result.addresses : [];
+            currentLoyaltyPoints = Math.max(0, Number(currentProfile.loyalty_points || 0));
 
             document.getElementById('profileAccount').value = currentProfile.account || '';
             document.getElementById('profileName').value = currentProfile.name || '';
             document.getElementById('profileEmail').value = currentProfile.email || '';
             document.getElementById('profilePhone').value = currentProfile.phone || '';
-            document.getElementById('profileLoyaltyPoints').textContent = Number(currentProfile.loyalty_points || 0);
+            document.getElementById('profileLoyaltyPoints').textContent = currentLoyaltyPoints;
 
             renderAddressList();
+            if (redeemBox && !redeemBox.hidden) {
+                loadRedeemablePromotions();
+            }
         } catch (error) {
             showProfileAlert('error', error.message);
         }
@@ -192,7 +343,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function openProfileModal(e, initialTab = 'info') {
         if (e) e.preventDefault();
-        switchProfileTab(initialTab);
+        const openRedeem = initialTab === 'redeem';
+        switchProfileTab(openRedeem ? 'info' : initialTab);
+        setRedeemBoxOpen(openRedeem);
         profileModal.classList.add('active');
         loadCustomerProfile();
     }

@@ -207,6 +207,7 @@
                 items: cart,
                 promotion: totals.discount > 0 ? promotion : null,
                 promotionCode: totals.discount > 0 && promotion ? promotion.promotion_code : "",
+                customerPromotionId: totals.discount > 0 ? Number((pending && pending.customerPromotionId) || (promotion && promotion.customer_promotion_id) || 0) : 0,
                 subtotal: totals.subtotal,
                 shipping: totals.shipping,
                 discount: totals.discount,
@@ -336,6 +337,7 @@
                 payment_method: paymentMethod,
                 payment_status: paymentStatus,
                 promotion_code: (orderDraft && (orderDraft.promotionCode || (orderDraft.promotion && orderDraft.promotion.promotion_code))) || "",
+                customer_promotion_id: Number((orderDraft && (orderDraft.customerPromotionId || (orderDraft.promotion && orderDraft.promotion.customer_promotion_id))) || 0),
                 items: items
             })
         });

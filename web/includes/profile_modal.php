@@ -96,6 +96,14 @@
         margin: 0;
     }
 
+    .uni-points-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 6px;
+    }
+
     .uni-points-pill {
         display: inline-flex;
         align-items: center;
@@ -104,9 +112,221 @@
         color: #b45309;
         font-size: 11.5px;
         font-weight: 700;
-        padding: 3px 10px;
+        padding: 4px 11px;
         border-radius: 999px;
-        margin-top: 5px;
+    }
+
+    .uni-redeem-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid #f59e0b;
+        background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+        color: #b45309;
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 4px 11px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: all 0.18s ease;
+    }
+
+    .uni-redeem-toggle-btn:hover,
+    .uni-redeem-toggle-btn.active {
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        border-color: #d97706;
+        color: #ffffff;
+        box-shadow: 0 3px 10px rgba(217, 119, 6, 0.25);
+    }
+
+    /* REDEEM POINTS BOX */
+    .uni-redeem-box {
+        background: linear-gradient(145deg, #fffdf7 0%, #f8faff 100%);
+        border: 1.5px solid #fcd34d;
+        border-radius: 15px;
+        padding: 13px 14px;
+        margin-bottom: 15px;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    }
+
+    .uni-redeem-box[hidden] {
+        display: none !important;
+    }
+
+    .uni-redeem-box-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-bottom: 9px;
+        margin-bottom: 10px;
+        border-bottom: 1px dashed #e5e7eb;
+    }
+
+    .uni-redeem-box-title {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .uni-redeem-box-title i {
+        color: #d97706;
+        font-size: 15px;
+    }
+
+    .uni-redeem-rate-note {
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+    }
+
+    .uni-redeem-head-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .uni-owned-count-pill {
+        background: #e0f2fe;
+        color: #0369a1;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2.5px 9px;
+        border-radius: 999px;
+    }
+
+    .uni-redeem-close-mini {
+        width: 24px;
+        height: 24px;
+        border: none;
+        border-radius: 50%;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .uni-redeem-close-mini:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+
+    .uni-redeem-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 225px;
+        overflow-y: auto;
+        padding-right: 2px;
+    }
+
+    .uni-redeem-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 11px;
+        transition: border-color 0.16s ease;
+    }
+
+    .uni-redeem-item:hover {
+        border-color: #93c5fd;
+    }
+
+    .uni-redeem-item-info {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .uni-redeem-code-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .uni-redeem-code-tag {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 5px;
+        background: #eef4ff;
+        border: 1px dashed #93b4f5;
+        color: #005da7;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+    }
+
+    .uni-redeem-owned-tag {
+        display: inline-block;
+        padding: 1.5px 7px;
+        border-radius: 999px;
+        background: #dcfce7;
+        color: #15803d;
+        font-size: 10.5px;
+        font-weight: 700;
+    }
+
+    .uni-redeem-item-info strong {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .uni-redeem-item-info small {
+        font-size: 11px;
+        color: #64748b;
+        line-height: 1.35;
+    }
+
+    .uni-redeem-action-btn {
+        border: none;
+        border-radius: 9px;
+        background: linear-gradient(135deg, #005da7 0%, #004c8a 100%);
+        color: #ffffff;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 7px 12px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: all 0.16s ease;
+    }
+
+    .uni-redeem-action-btn:hover:not(:disabled) {
+        filter: brightness(1.08);
+        transform: translateY(-1px);
+    }
+
+    .uni-redeem-action-btn:disabled {
+        background: #f1f5f9;
+        color: #94a3b8;
+        border: 1px solid #e2e8f0;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    .uni-redeem-empty {
+        text-align: center;
+        padding: 16px 10px;
+        font-size: 12.5px;
+        color: #64748b;
     }
 
     /* TABS */
@@ -562,10 +782,33 @@
             <div class="uni-profile-heading">
                 <h3>Thông tin tài khoản</h3>
                 <p>Quản lý hồ sơ cá nhân và sổ địa chỉ nhận hàng</p>
-                <span class="uni-points-pill">
-                    <i class="bi bi-stars"></i>
-                    Điểm tích lũy: <strong id="profileLoyaltyPoints">0</strong> pts
-                </span>
+                <div class="uni-points-row">
+                    <span class="uni-points-pill">
+                        <i class="bi bi-stars"></i>
+                        Điểm tích lũy: <strong id="profileLoyaltyPoints">0</strong> pts
+                    </span>
+                    <button type="button" class="uni-redeem-toggle-btn" id="toggleRedeemBoxBtn">
+                        <i class="bi bi-gift-fill"></i> Đổi điểm
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SMALL ACTIVE PROMOTIONS REDEEM BOX -->
+        <div class="uni-redeem-box" id="profileRedeemBox" hidden>
+            <div class="uni-redeem-box-head">
+                <div class="uni-redeem-box-title">
+                    <i class="bi bi-ticket-perforated-fill"></i>
+                    <span>Đổi điểm lấy Promotion</span>
+                    <span class="uni-redeem-rate-note">(1,000đ = 1 pt)</span>
+                </div>
+                <div class="uni-redeem-head-right">
+                    <span class="uni-owned-count-pill" id="profileOwnedCountPill">Đang sở hữu: 0 mã</span>
+                    <button type="button" class="uni-redeem-close-mini" id="closeRedeemBoxBtn" title="Thu gọn">&times;</button>
+                </div>
+            </div>
+            <div class="uni-redeem-list" id="profileRedeemList">
+                <div class="uni-redeem-empty">Đang tải danh sách khuyến mãi...</div>
             </div>
         </div>
 

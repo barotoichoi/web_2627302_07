@@ -30,27 +30,12 @@ $prefillWard = $checkoutDefaultAddr['ward'] ?? '';
 $prefillDistrict = $checkoutDefaultAddr['district'] ?? '';
 $prefillCity = $checkoutDefaultAddr['city'] ?? '';
 
-$checkoutAvailablePromos = [];
-if (isset($conn)) {
+$checkoutOwnedPromos = [];
+if ($checkoutIsLoggedIn && !is_admin() && isset($conn) && !empty($uid)) {
     try {
-        $todayDate = date('Y-m-d');
-        $promoStmt = $conn->prepare("
-            SELECT promotion_code, promotion_name, discount_type, discount_value, max_discount, min_order_amount
-            FROM promotion
-            WHERE status = 1
-              AND start_date <= :today_start
-              AND end_date >= :today_end
-              AND (usage_limit IS NULL OR used_count < usage_limit)
-            ORDER BY discount_value DESC, promotion_id ASC
-            LIMIT 4
-        ");
-        $promoStmt->execute([
-            ':today_start' => $todayDate,
-            ':today_end' => $todayDate
-        ]);
-        $checkoutAvailablePromos = $promoStmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $checkoutOwnedPromos = getCustomerOwnedPromotions($conn, (int)$uid);
     } catch (PDOException $e) {
-        $checkoutAvailablePromos = [];
+        $checkoutOwnedPromos = [];
     }
 }
 ?>
@@ -59,7 +44,8 @@ if (isset($conn)) {
      id="checkoutPage"
      data-logged-in="<?= $checkoutIsLoggedIn ? '1' : '0' ?>"
      data-addresses="<?= htmlspecialchars(json_encode($checkoutAddresses, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>"
-     data-profile="<?= htmlspecialchars(json_encode($checkoutUserProfile, JSON_UNESCAPED_UNICODE) ?: 'null', ENT_QUOTES, 'UTF-8') ?>">
+     data-profile="<?= htmlspecialchars(json_encode($checkoutUserProfile, JSON_UNESCAPED_UNICODE) ?: 'null', ENT_QUOTES, 'UTF-8') ?>"
+     data-owned-promos="<?= htmlspecialchars(json_encode($checkoutOwnedPromos, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>">
     <div class="checkout-container">
 
         <div class="checkout-breadcrumb">
@@ -309,12 +295,28 @@ if (isset($conn)) {
                         </div>
 
                         <div class="checkout-promo-form" id="promoFormRow">
+                            <?php if ($checkoutIsLoggedIn && !is_admin()): ?>
+                                <div class="checkout-owned-promo" id="ownedPromoWrap">
+                                    <div class="checkout-owned-promo-top">
+                                        <label for="ownedPromoSelect" class="checkout-owned-promo-title">
+                                            <i class="bi bi-wallet2"></i>
+                                            <span>Promotion đang sở hữu</span>
+                                            <small id="ownedPromoCountBadge">(<?= count($checkoutOwnedPromos) ?>)</small>
+                                        </label>
+                                        <button type="button" class="checkout-redeem-more-btn" id="openRedeemFromCheckout">
+                                            <i class="bi bi-gift-fill"></i> Đổi điểm
+                                        </button>
+                                    </div>
+                                    <select id="ownedPromoSelect" class="checkout-owned-promo-select"></select>
+                                </div>
+                            <?php endif; ?>
+
                             <div class="checkout-promo-input-group" id="promoInputGroup">
                                 <i class="bi bi-tag checkout-promo-field-icon"></i>
                                 <input type="text"
                                        id="promoCodeInput"
                                        class="checkout-promo-input"
-                                       placeholder="Nhập mã giảm giá..."
+                                       placeholder="Nhập mã khuyến mãi..."
                                        autocomplete="off"
                                        spellcheck="false"
                                        maxlength="50">
@@ -322,26 +324,6 @@ if (isset($conn)) {
                                     Apply
                                 </button>
                             </div>
-
-                            <?php if (!empty($checkoutAvailablePromos)): ?>
-                                <div class="checkout-promo-QuickList" id="promoQuickList">
-                                    <?php foreach ($checkoutAvailablePromos as $avPromo):
-                                        $pCode = (string)$avPromo['promotion_code'];
-                                        $pShort = $avPromo['discount_type'] === 'percent'
-                                            ? '-' . rtrim(rtrim(number_format((float)$avPromo['discount_value'], 2, '.', ''), '0'), '.') . '%'
-                                            : '-' . number_format((float)$avPromo['discount_value'] / 1000, 0) . 'K';
-                                    ?>
-                                        <button type="button"
-                                                class="checkout-promo-chip"
-                                                data-promo-code="<?= htmlspecialchars($pCode) ?>"
-                                                title="<?= htmlspecialchars($avPromo['promotion_name'] ?? $pCode) ?>">
-                                            <i class="bi bi-lightning-charge-fill"></i>
-                                            <strong><?= htmlspecialchars($pCode) ?></strong>
-                                            <span><?= htmlspecialchars($pShort) ?></span>
-                                        </button>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
                         </div>
 
                         <div class="checkout-promo-applied" id="promoAppliedBox" hidden>
@@ -387,6 +369,13 @@ if (isset($conn)) {
                         <span>Total</span>
                         <strong id="checkoutTotal">0 VNĐ</strong>
                     </div>
+
+                    <?php if ($checkoutIsLoggedIn && !is_admin()): ?>
+                        <div class="checkout-points-earn-bar" id="checkoutEarnedPointsRow">
+                            <span><i class="bi bi-stars"></i> Điểm tích lũy nhận được (1,000đ = 1 pt)</span>
+                            <strong id="checkoutEarnedPoints">+0 pts</strong>
+                        </div>
+                    <?php endif; ?>
 
                     <button type="submit" id="placeOrderBtn"
                             class="checkout-place-order">
