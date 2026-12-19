@@ -15,3 +15,4 @@
 9 | ngomailinh | 123456 | Ngô Mai Linh | linh.ngo@example.com | 0912345607 | customer
 10 | dohoangnam | 123456 | Đỗ Hoàng Nam | nam.do@example.com | 0912345608 | customer
 11 | havanbao | $2y$12$5KnQzi4SzSYejuVcvG7p.e9P5bEPG.KRVKM3jiuPeOrAzIXcp66/y | Hà Văn Bảo | havanbao@gmail.com | 0392251530 | customer
+12 | buigiahuy0206@gmail.com | $2y$12$sCv7m6828Oa.5xQbvZsop.A13ZzxOI44445rm1YTLfAFTPZ7aRGGG | huybui | buigiahuy0206@gmail.com |  | customer
