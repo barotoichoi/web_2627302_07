@@ -780,15 +780,15 @@
                 <i class="bi bi-person-gear"></i>
             </div>
             <div class="uni-profile-heading">
-                <h3>Thông tin tài khoản</h3>
-                <p>Quản lý hồ sơ cá nhân và sổ địa chỉ nhận hàng</p>
+                <h3>Account Information</h3>
+                <p>Manage your personal profile and delivery address book</p>
                 <div class="uni-points-row">
                     <span class="uni-points-pill">
                         <i class="bi bi-stars"></i>
-                        Điểm tích lũy: <strong id="profileLoyaltyPoints">0</strong> pts
+                        Loyalty Points: <strong id="profileLoyaltyPoints">0</strong> pts
                     </span>
                     <button type="button" class="uni-redeem-toggle-btn" id="toggleRedeemBoxBtn">
-                        <i class="bi bi-gift-fill"></i> Đổi điểm
+                        <i class="bi bi-gift-fill"></i> Redeem Points
                     </button>
                 </div>
             </div>
@@ -799,25 +799,25 @@
             <div class="uni-redeem-box-head">
                 <div class="uni-redeem-box-title">
                     <i class="bi bi-ticket-perforated-fill"></i>
-                    <span>Đổi điểm lấy Promotion</span>
-                    <span class="uni-redeem-rate-note">(1,000đ = 1 pt)</span>
+                    <span>Redeem Points for Promotions</span>
+                    <span class="uni-redeem-rate-note">(1,000 VND = 1 pt)</span>
                 </div>
                 <div class="uni-redeem-head-right">
-                    <span class="uni-owned-count-pill" id="profileOwnedCountPill">Đang sở hữu: 0 mã</span>
-                    <button type="button" class="uni-redeem-close-mini" id="closeRedeemBoxBtn" title="Thu gọn">&times;</button>
+                    <span class="uni-owned-count-pill" id="profileOwnedCountPill">Owned: 0 vouchers</span>
+                    <button type="button" class="uni-redeem-close-mini" id="closeRedeemBoxBtn" title="Collapse">&times;</button>
                 </div>
             </div>
             <div class="uni-redeem-list" id="profileRedeemList">
-                <div class="uni-redeem-empty">Đang tải danh sách khuyến mãi...</div>
+                <div class="uni-redeem-empty">Loading available promotions...</div>
             </div>
         </div>
 
         <div class="uni-profile-tabs" role="tablist">
             <button type="button" class="uni-profile-tab-btn active" data-profile-tab="info">
-                <i class="bi bi-person-vcard"></i> Hồ sơ &amp; Bảo mật
+                <i class="bi bi-person-vcard"></i> Profile &amp; Security
             </button>
             <button type="button" class="uni-profile-tab-btn" data-profile-tab="addresses">
-                <i class="bi bi-geo-alt"></i> Sổ địa chỉ
+                <i class="bi bi-geo-alt"></i> Address Book
                 <span class="uni-addr-count-badge" id="profileAddrCountBadge">0</span>
             </button>
         </div>
@@ -827,12 +827,12 @@
         <!-- TAB 1: BASIC INFO & PASSWORD -->
         <div class="uni-profile-panel active" id="profilePanel-info">
             <form id="customerProfileForm">
-                <div class="uni-profile-section-title">Thông tin cơ bản</div>
+                <div class="uni-profile-section-title">Basic Information</div>
                 <div class="uni-profile-grid">
                     <div class="uni-profile-field">
                         <label for="profileAccount">
-                            <span>Username đăng nhập</span>
-                            <span class="uni-locked-note"><i class="bi bi-lock-fill"></i> Cố định</span>
+                            <span>Login Username</span>
+                            <span class="uni-locked-note"><i class="bi bi-lock-fill"></i> Fixed</span>
                         </label>
                         <div class="uni-profile-input-wrap is-locked">
                             <i class="bi bi-person-lock"></i>
@@ -847,14 +847,14 @@
                     </div>
 
                     <div class="uni-profile-field">
-                        <label for="profileName">Họ và tên *</label>
+                        <label for="profileName">Full Name *</label>
                         <div class="uni-profile-input-wrap">
                             <i class="bi bi-person"></i>
                             <input
                                 type="text"
                                 id="profileName"
                                 value="<?= htmlspecialchars(current_user()['name'] ?? '') ?>"
-                                placeholder="Nhập họ và tên"
+                                placeholder="Enter full name"
                                 required
                             >
                         </div>
@@ -874,44 +874,44 @@
                     </div>
 
                     <div class="uni-profile-field">
-                        <label for="profilePhone">Số điện thoại</label>
+                        <label for="profilePhone">Phone Number</label>
                         <div class="uni-profile-input-wrap">
                             <i class="bi bi-telephone"></i>
                             <input
                                 type="tel"
                                 id="profilePhone"
                                 value="<?= htmlspecialchars(current_user()['phone'] ?? '') ?>"
-                                placeholder="Nhập số điện thoại"
+                                placeholder="Enter phone number"
                             >
                         </div>
                     </div>
                 </div>
 
-                <div class="uni-profile-section-title">Đổi mật khẩu (để trống nếu giữ nguyên)</div>
+                <div class="uni-profile-section-title">Change Password (leave blank to keep current)</div>
                 <div class="uni-profile-grid">
                     <div class="uni-profile-field">
-                        <label for="profilePassword">Mật khẩu mới</label>
+                        <label for="profilePassword">New Password</label>
                         <div class="uni-profile-input-wrap">
                             <i class="bi bi-key"></i>
                             <input
                                 type="password"
                                 id="profilePassword"
                                 minlength="6"
-                                placeholder="Tối thiểu 6 ký tự"
+                                placeholder="Minimum 6 characters"
                             >
                             <i class="bi bi-eye uni-profile-pass-toggle" data-toggle-input="profilePassword"></i>
                         </div>
                     </div>
 
                     <div class="uni-profile-field">
-                        <label for="profileConfirmPassword">Xác nhận mật khẩu mới</label>
+                        <label for="profileConfirmPassword">Confirm New Password</label>
                         <div class="uni-profile-input-wrap">
                             <i class="bi bi-shield-lock"></i>
                             <input
                                 type="password"
                                 id="profileConfirmPassword"
                                 minlength="6"
-                                placeholder="Nhập lại mật khẩu mới"
+                                placeholder="Re-enter new password"
                             >
                             <i class="bi bi-eye uni-profile-pass-toggle" data-toggle-input="profileConfirmPassword"></i>
                         </div>
@@ -919,9 +919,9 @@
                 </div>
 
                 <div class="uni-profile-actions">
-                    <button type="button" class="uni-profile-cancel js-close-profile">Đóng</button>
+                    <button type="button" class="uni-profile-cancel js-close-profile">Close</button>
                     <button type="submit" class="uni-profile-save" id="saveProfileBtn">
-                        <i class="bi bi-check2-circle me-1"></i> Lưu hồ sơ
+                        <i class="bi bi-check2-circle me-1"></i> Save Profile
                     </button>
                 </div>
             </form>
@@ -930,76 +930,76 @@
         <!-- TAB 2: MULTI-ADDRESS BOOK -->
         <div class="uni-profile-panel" id="profilePanel-addresses">
             <div class="uni-addr-toolbar">
-                <p>Lưu nhiều địa chỉ, chỉ <strong>1 địa chỉ</strong> được chọn làm mặc định.</p>
+                <p>Save multiple addresses; only <strong>1 address</strong> can be selected as default.</p>
                 <button type="button" class="uni-btn-add-addr" id="openAddAddrFormBtn">
-                    <i class="bi bi-plus-lg"></i> Thêm địa chỉ
+                    <i class="bi bi-plus-lg"></i> Add Address
                 </button>
             </div>
 
             <!-- INLINE ADD / EDIT ADDRESS FORM -->
             <div class="uni-addr-form-box" id="addrFormBox" hidden>
-                <h4 class="uni-addr-form-title" id="addrFormTitle">Thêm địa chỉ mới</h4>
+                <h4 class="uni-addr-form-title" id="addrFormTitle">Add New Address</h4>
                 <form id="customerAddrForm">
                     <input type="hidden" id="editAddrId">
                     <div class="uni-profile-grid">
                         <div class="uni-profile-field">
-                            <label for="addrRecipientName">Người nhận *</label>
+                            <label for="addrRecipientName">Recipient Name *</label>
                             <div class="uni-profile-input-wrap">
                                 <i class="bi bi-person"></i>
-                                <input type="text" id="addrRecipientName" placeholder="Họ tên người nhận" required>
+                                <input type="text" id="addrRecipientName" placeholder="Recipient full name" required>
                             </div>
                         </div>
 
                         <div class="uni-profile-field">
-                            <label for="addrRecipientPhone">SĐT nhận hàng *</label>
+                            <label for="addrRecipientPhone">Recipient Phone *</label>
                             <div class="uni-profile-input-wrap">
                                 <i class="bi bi-telephone"></i>
-                                <input type="tel" id="addrRecipientPhone" placeholder="Số điện thoại" required>
+                                <input type="tel" id="addrRecipientPhone" placeholder="Phone number" required>
                             </div>
                         </div>
 
                         <div class="uni-profile-field full">
-                            <label for="addrStreet">Số nhà, tên đường *</label>
+                            <label for="addrStreet">Street Address *</label>
                             <div class="uni-profile-input-wrap">
                                 <i class="bi bi-geo-alt"></i>
-                                <input type="text" id="addrStreet" placeholder="Ví dụ: 123 Nguyễn Trãi" required>
+                                <input type="text" id="addrStreet" placeholder="e.g. 123 Nguyen Trai" required>
                             </div>
                         </div>
 
                         <div class="uni-profile-field">
-                            <label for="addrWard">Phường / Xã</label>
+                            <label for="addrWard">Ward</label>
                             <div class="uni-profile-input-wrap">
                                 <i class="bi bi-pin-map"></i>
-                                <input type="text" id="addrWard" placeholder="Phường / Xã">
+                                <input type="text" id="addrWard" placeholder="Ward">
                             </div>
                         </div>
 
                         <div class="uni-profile-field">
-                            <label for="addrDistrict">Quận / Huyện *</label>
+                            <label for="addrDistrict">District *</label>
                             <div class="uni-profile-input-wrap">
                                 <i class="bi bi-map"></i>
-                                <input type="text" id="addrDistrict" placeholder="Quận / Huyện" required>
+                                <input type="text" id="addrDistrict" placeholder="District" required>
                             </div>
                         </div>
 
                         <div class="uni-profile-field full">
-                            <label for="addrCity">Tỉnh / Thành phố *</label>
+                            <label for="addrCity">City / Province *</label>
                             <div class="uni-profile-input-wrap">
                                 <i class="bi bi-buildings"></i>
-                                <input type="text" id="addrCity" placeholder="Ví dụ: Hồ Chí Minh" required>
+                                <input type="text" id="addrCity" placeholder="e.g. Ho Chi Minh City" required>
                             </div>
                         </div>
                     </div>
 
                     <label class="uni-addr-default-check">
                         <input type="checkbox" id="addrIsDefault">
-                        <span>Đặt làm địa chỉ mặc định</span>
+                        <span>Set as default address</span>
                     </label>
 
                     <div class="uni-profile-actions" style="margin-top: 14px;">
-                        <button type="button" class="uni-profile-cancel" id="cancelAddrFormBtn">Hủy</button>
+                        <button type="button" class="uni-profile-cancel" id="cancelAddrFormBtn">Cancel</button>
                         <button type="submit" class="uni-profile-save" id="saveAddrBtn">
-                            <i class="bi bi-save me-1"></i> Lưu địa chỉ
+                            <i class="bi bi-save me-1"></i> Save Address
                         </button>
                     </div>
                 </form>
@@ -1008,7 +1008,7 @@
             <div class="uni-addr-list" id="profileAddrList"></div>
 
             <div class="uni-profile-actions">
-                <button type="button" class="uni-profile-cancel js-close-profile">Đóng</button>
+                <button type="button" class="uni-profile-cancel js-close-profile">Close</button>
             </div>
         </div>
     </div>

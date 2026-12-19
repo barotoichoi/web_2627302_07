@@ -45,7 +45,7 @@ if (!in_array($page, $allowedPages)) {
 $pageCss = in_array($page, $paymentPages, true) ? 'payment' : $page;
 
 if ($page === 'admin') require_admin();
-if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập bằng tài khoản Admin.';
+if (isset($_GET['login']) && !is_admin()) $authError = 'Please sign in with an Admin account.';
 
 ?>
 
@@ -72,10 +72,10 @@ if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập 
     $pageJsVer = file_exists(__DIR__ . "/js/$page.js") ? (@filemtime(__DIR__ . "/js/$page.js") ?: 1) : 1;
     ?>
 
-    <!-- CSS chung -->
+    <!-- Shared stylesheet -->
     <link rel="stylesheet" href="css/style.css?v=<?= $styleVer ?>">
 
-    <!-- CSS riêng từng page -->
+    <!-- Page-specific stylesheet -->
     <link rel="stylesheet" href="css/<?php echo htmlspecialchars($pageCss); ?>.css?v=<?= $pageCssVer ?>">
 
     <!-- Payment flow state helpers -->
@@ -85,19 +85,19 @@ if (isset($_GET['login']) && !is_admin()) $authError = 'Vui lòng đăng nhập 
 <body data-cart-user-id="<?= $cartSyncUserId ?>"
       data-server-cart="<?= htmlspecialchars(json_encode($serverCartItems, JSON_UNESCAPED_UNICODE) ?: '[]', ENT_QUOTES, 'UTF-8') ?>">
 
-    <!-- HEADER CHUNG -->
+    <!-- SHARED HEADER -->
     <?php include 'includes/header.php'; ?>
 
-    <!-- NỘI DUNG TỪNG PAGE -->
+    <!-- PAGE CONTENT -->
     <main>
         <?php include "pages/$page.php"; ?>
     </main>
     
-    <!-- JS chung -->
+    <!-- Shared scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="js/script.js?v=<?= $scriptJsVer ?>"></script>
 
-    <!-- JS riêng từng page -->
+    <!-- Page-specific script -->
     <?php if (file_exists(__DIR__ . "/js/$page.js")): ?>
         <script src="js/<?php echo htmlspecialchars($page); ?>.js?v=<?= $pageJsVer ?>"></script>
     <?php endif; ?>

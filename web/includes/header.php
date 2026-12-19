@@ -64,7 +64,7 @@ $currentPage = $_GET['page'] ?? 'home';
 
             <?php if (current_user()): ?>
               <?php if (!is_admin()): ?>
-              <a href="#" class="account-link account-profile-trigger js-open-profile-modal" title="Chỉnh sửa thông tin cá nhân">
+              <a href="#" class="account-link account-profile-trigger js-open-profile-modal" title="Edit personal profile">
                 <i class="bi bi-person-circle"></i>
                 <span id="headerUserDisplayName"><?= htmlspecialchars(current_user()['name'] ?? current_user()['account']) ?></span>
                 <i class="bi bi-pencil-square" style="font-size: 11px;"></i>
@@ -88,11 +88,11 @@ $currentPage = $_GET['page'] ?? 'home';
                   (int)(current_user()['user_id'] ?? current_user()['id'] ?? 0)
               );
             ?>
-            <button type="button" class="cart-button orders-header-btn js-open-orders-modal" title="Xem đơn hàng đang vận chuyển & lịch sử đơn hàng">
+            <button type="button" class="cart-button orders-header-btn js-open-orders-modal" title="View in-transit orders &amp; order history">
               <i class="bi bi-truck"></i>
               <span class="orders-header-btn-text">
-                <span>Đơn hàng</span>
-                <small><span id="headerActiveOrderCount"><?= (int)$headerActiveOrders ?></span> đang giao &middot; Lịch sử</small>
+                <span>Orders</span>
+                <small><span id="headerActiveOrderCount"><?= (int)$headerActiveOrders ?></span> shipping &middot; History</small>
               </span>
             </button>
             <?php endif; ?>

@@ -10,10 +10,16 @@ $authError = '';
 $authSuccess = '';
 $activeTab = 'login';
 
+/**
+ * Return the currently logged-in user session array, or null if guest.
+ */
 function current_user(): ?array {
     return $_SESSION['user'] ?? null;
 }
 
+/**
+ * Check whether the current authenticated user has the admin role.
+ */
 function is_admin(): bool {
     $user = current_user();
     if (!$user) {
@@ -22,6 +28,9 @@ function is_admin(): bool {
     return (($user['account_type'] ?? $user['role'] ?? '') === 'admin');
 }
 
+/**
+ * Guard admin-only routes and redirect unauthenticated users to the login prompt.
+ */
 function require_admin(): void {
     if (!is_admin()) {
         $prefix = str_contains($_SERVER['SCRIPT_NAME'] ?? '', '/pages/') ? '../' : '';
@@ -31,8 +40,7 @@ function require_admin(): void {
 }
 
 /**
- * Kiểm tra mật khẩu: hỗ trợ cả mật khẩu đã mã hóa password_hash()
- * và mật khẩu mẫu dạng chuỗi thuần trong data_users.txt (ví dụ: 123456)
+ * Verify input password against either a password_hash() digest or plain seeded credentials.
  */
 function verify_user_password(string $inputPassword, string $storedHash): bool {
     if ($storedHash === '') {
@@ -47,6 +55,9 @@ function verify_user_password(string $inputPassword, string $storedHash): bool {
     return hash_equals($storedHash, $inputPassword);
 }
 
+/**
+ * Persist the authenticated user payload into $_SESSION and redirect to the appropriate page.
+ */
 function login_user(array $user, bool $remember = false): void {
     session_regenerate_id(true);
 
@@ -101,7 +112,7 @@ function login_user(array $user, bool $remember = false): void {
 
 $action = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? ($_POST['action'] ?? '') : '';
 
-// Đăng xuất
+// Log out and clear session cookies
 if ($action === 'logout') {
     $_SESSION = [];
 
@@ -123,7 +134,7 @@ if ($action === 'logout') {
     exit;
 }
 
-// Đăng nhập (cho phép đăng nhập bằng account, email hoặc số điện thoại)
+// Sign in using account username, email address, or phone number
 if ($action === 'login') {
     $activeTab = 'login';
     $identifier = trim($_POST['account'] ?? '');
@@ -131,7 +142,7 @@ if ($action === 'login') {
     $remember = isset($_POST['remember']);
 
     if ($identifier === '' || $password === '') {
-        $authError = 'Vui lòng nhập đầy đủ tài khoản và mật khẩu.';
+        $authError = 'Please enter both your account/email and password.';
     } else {
         $stmt = $conn->prepare("
             SELECT
@@ -160,12 +171,12 @@ if ($action === 'login') {
         if ($user && verify_user_password($password, (string)$user['password_hash'])) {
             login_user($user, $remember);
         } else {
-            $authError = 'Tài khoản, email/số điện thoại hoặc mật khẩu không đúng.';
+            $authError = 'Incorrect account, email/phone, or password.';
         }
     }
 }
 
-// Đăng ký tài khoản customer mới
+// Register a new customer account
 if ($action === 'register') {
     $activeTab = 'register';
     $name = trim($_POST['reg_name'] ?? '');
@@ -174,9 +185,9 @@ if ($action === 'register') {
     $confirmPass = (string)($_POST['reg_confirm_password'] ?? '');
 
     if ($account === '' || strlen($pass) < 6) {
-        $authError = 'Vui lòng nhập tài khoản/email và mật khẩu tối thiểu 6 ký tự.';
+        $authError = 'Please enter an account/email and a password of at least 6 characters.';
     } elseif ($pass !== $confirmPass) {
-        $authError = 'Mật khẩu xác nhận không khớp.';
+        $authError = 'Password confirmation does not match.';
     } else {
         $displayName = $name !== '' ? $name : $account;
         $emailVal = filter_var($account, FILTER_VALIDATE_EMAIL) ? $account : null;
@@ -212,7 +223,7 @@ if ($action === 'register') {
 
             $conn->commit();
 
-            // Tự động đồng bộ tài khoản mới đăng ký ra file data_users.txt
+            // Automatically sync newly registered user data to data_users.txt
             exportUsersFromDatabaseToTxt($conn);
 
             login_user([
@@ -229,8 +240,8 @@ if ($action === 'register') {
                 $conn->rollBack();
             }
             $authError = $e->getCode() === '23000'
-                ? 'Tài khoản hoặc email này đã tồn tại.'
-                : 'Không thể đăng ký tài khoản. Vui lòng thử lại.';
+                ? 'This account or email already exists.'
+                : 'Unable to create account. Please try again.';
         }
     }
 }
