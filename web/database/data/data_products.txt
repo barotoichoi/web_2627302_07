@@ -13,9 +13,9 @@
 7 | Red Ballpoint Pen | Pens | 38000.00 | 109 | img/Pens/Red Ballpoint Pen.jpg
 8 | Fine Tip Permanent Marker | Pens | 70000.00 | 75 | img/Pens/Fine Tip Permanent Marker.jpg
 9 | Pastel Color Highlighter Set | Pens | 163000.00 | 60 | img/Pens/Pastel Color Highlighter Set.jpg
-10 | Fountain Pen with Ink Cartridge | Pens | 225000.00 | 35 | img/Pens/Fountain Pen with Ink Cartridge.jpg
-11 | 0.38mm Fine Liner Pen | Pens | 63000.00 | 90 | img/Pens/0.38mm Fine Liner Pen.jpg
-12 | Whiteboard Marker Set | Pens | 200000.00 | 50 | img/Pens/Whiteboard Marker Set.jpg
+10 | Fountain Pen with Ink Cartridge | Pens | 225000.00 | 34 | img/Pens/Fountain Pen with Ink Cartridge.jpg
+11 | 0.38mm Fine Liner Pen | Pens | 63000.00 | 89 | img/Pens/0.38mm Fine Liner Pen.jpg
+12 | Whiteboard Marker Set | Pens | 200000.00 | 49 | img/Pens/Whiteboard Marker Set.jpg
 13 | Metallic Color Gel Pen Set | Pens | 238000.00 | 40 | img/Pens/Metallic Color Gel Pen Set.jpg
 14 | Dual Brush Art Marker | Pens | 80000.00 | 70 | img/Pens/Dual Brush Art Marker.jpg
 15 | Colored Ballpoint Pen Set | Pens | 150000.00 | 65 | img/Pens/Colored Ballpoint Pen Set.jpg

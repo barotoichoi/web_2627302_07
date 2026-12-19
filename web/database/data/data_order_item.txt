@@ -51,3 +51,6 @@
 48 | 21 | 17 | 120-Page College Ruled Notebook | 100000.00 | 1
 49 | 21 | 18 | A5 Twin-Wire Spiral Notebook (200 Pages) | 163000.00 | 1
 50 | 21 | 19 | 5-Color Neon Sticky Notes Pad | 87000.00 | 1
+51 | 22 | 10 | Fountain Pen with Ink Cartridge | 225000.00 | 1
+52 | 22 | 11 | 0.38mm Fine Liner Pen | 63000.00 | 1
+53 | 22 | 12 | Whiteboard Marker Set | 200000.00 | 1

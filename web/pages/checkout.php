@@ -300,11 +300,11 @@ if ($checkoutIsLoggedIn && !is_admin() && isset($conn) && !empty($uid)) {
                                     <div class="checkout-owned-promo-top">
                                         <label for="ownedPromoSelect" class="checkout-owned-promo-title">
                                             <i class="bi bi-wallet2"></i>
-                                            <span>Promotion đang sở hữu</span>
+                                            <span>Currently held promotion</span>
                                             <small id="ownedPromoCountBadge">(<?= count($checkoutOwnedPromos) ?>)</small>
                                         </label>
                                         <button type="button" class="checkout-redeem-more-btn" id="openRedeemFromCheckout">
-                                            <i class="bi bi-gift-fill"></i> Đổi điểm
+                                            <i class="bi bi-gift-fill"></i> Redeem Points
                                         </button>
                                     </div>
                                     <select id="ownedPromoSelect" class="checkout-owned-promo-select"></select>
@@ -316,7 +316,7 @@ if ($checkoutIsLoggedIn && !is_admin() && isset($conn) && !empty($uid)) {
                                 <input type="text"
                                        id="promoCodeInput"
                                        class="checkout-promo-input"
-                                       placeholder="Nhập mã khuyến mãi..."
+                                       placeholder="Enter Promotion Code..."
                                        autocomplete="off"
                                        spellcheck="false"
                                        maxlength="50">
@@ -372,7 +372,7 @@ if ($checkoutIsLoggedIn && !is_admin() && isset($conn) && !empty($uid)) {
 
                     <?php if ($checkoutIsLoggedIn && !is_admin()): ?>
                         <div class="checkout-points-earn-bar" id="checkoutEarnedPointsRow">
-                            <span><i class="bi bi-stars"></i> Điểm tích lũy nhận được (1,000đ = 1 pt)</span>
+                            <span><i class="bi bi-stars"></i> Accumulated points earned (1,000 VND = 1 pt)</span>
                             <strong id="checkoutEarnedPoints">+0 pts</strong>
                         </div>
                     <?php endif; ?>

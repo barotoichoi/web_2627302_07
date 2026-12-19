@@ -455,18 +455,18 @@
                 <i class="bi bi-truck"></i>
             </div>
             <div>
-                <h3>Đơn hàng của tôi</h3>
-                <p>Theo dõi đơn hàng đang vận chuyển và xem lịch sử mua hàng</p>
+                <h3>My Orders</h3>
+                <p>Track in-transit orders and view purchase history</p>
             </div>
         </div>
 
         <div class="uni-orders-tabs" role="tablist">
             <button type="button" class="uni-orders-tab-btn active" data-orders-tab="shipping">
-                <i class="bi bi-box-seam"></i> Đang vận chuyển
+                <i class="bi bi-box-seam"></i> In Transit
                 <span class="uni-orders-badge" id="ordersShippingBadge">0</span>
             </button>
             <button type="button" class="uni-orders-tab-btn" data-orders-tab="history">
-                <i class="bi bi-clock-history"></i> Lịch sử đơn hàng
+                <i class="bi bi-clock-history"></i> Order History
                 <span class="uni-orders-badge" id="ordersHistoryBadge">0</span>
             </button>
         </div>

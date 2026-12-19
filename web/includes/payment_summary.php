@@ -11,23 +11,23 @@ $summaryTotalClass = $summaryTotalClass ?? 'total-blue';
 
     <div class="summary-row">
         <span>Subtotal</span>
-        <strong id="paymentSummarySubtotal">0 VNĐ</strong>
+        <strong id="paymentSummarySubtotal">0 VND</strong>
     </div>
 
     <div class="summary-row">
         <span id="paymentSummaryShippingLabel">Shipping (Standard)</span>
-        <strong id="paymentSummaryShipping">0 VNĐ</strong>
+        <strong id="paymentSummaryShipping">0 VND</strong>
     </div>
 
     <div class="summary-row" id="paymentSummaryDiscountRow" hidden>
         <span>Discount <small id="paymentSummaryDiscountCode"></small></span>
-        <strong id="paymentSummaryDiscount" style="color:#2e9e5b;">-0 VNĐ</strong>
+        <strong id="paymentSummaryDiscount" style="color:#2e9e5b;">-0 VND</strong>
     </div>
 
     <div class="summary-divider"></div>
 
     <div class="summary-total-row">
         <span><?= htmlspecialchars($summaryTotalLabel) ?></span>
-        <strong id="paymentSummaryTotal" class="<?= htmlspecialchars($summaryTotalClass) ?>">0 VNĐ</strong>
+        <strong id="paymentSummaryTotal" class="<?= htmlspecialchars($summaryTotalClass) ?>">0 VND</strong>
     </div>
 </aside>
