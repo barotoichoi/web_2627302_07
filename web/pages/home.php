@@ -167,7 +167,7 @@ $homeCategories = [
                 </p>
 
                 <div class="product-price-row">
-                  <span class="product-price">$<?php echo number_format($price, 2); ?></span>
+                  <span class="product-price"><?php echo number_format($price, 0); ?></span>
                 </div>
 
                 <button
